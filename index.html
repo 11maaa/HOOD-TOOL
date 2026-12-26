@@ -722,6 +722,7 @@
 
     </style>
 
+    <script src="auth-config.js"></script>
 </head>
 
 <body>
@@ -924,6 +925,12 @@
                 env: { memory: authMemory, abort: function () {} }
             });
             authExports = result.instance.exports;
+            const cfg = window.AUTH_DIGEST;
+            if (!cfg || typeof cfg.uHi !== 'number' || typeof cfg.uLo !== 'number' ||
+                typeof cfg.pHi !== 'number' || typeof cfg.pLo !== 'number') {
+                throw new Error('auth-config.js missing or invalid');
+            }
+            authExports.setTargets(cfg.uHi >>> 0, cfg.uLo >>> 0, cfg.pHi >>> 0, cfg.pLo >>> 0);
             return authExports;
         })();
         const authEncoder = new TextEncoder();
