@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>登录摘要生成工具 · HOOD-TOOL</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; max-width: 680px; margin: 40px auto; padding: 0 20px; color: #2c3e50; background: #f7f9fb; }
+  h1 { font-size: 22px; }
+  .card { background: #fff; border: 1px solid #e3e8ee; border-radius: 10px; padding: 22px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cfd8e3; border-radius: 6px; font-size: 15px; }
+  button { margin-top: 18px; padding: 10px 22px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font-size: 15px; cursor: pointer; }
+  button:hover { background: #1d4ed8; }
+  a.btn { display: inline-block; text-decoration: none; margin-top: 18px; margin-left: 10px; padding: 10px 18px; border-radius: 6px; background: #0f172a; color: #fff; font-size: 15px; }
+  pre { background: #f1f5f9; border: 1px solid #dbe3ec; border-radius: 6px; padding: 14px; white-space: pre-wrap; word-break: break-all; font-size: 13px; }
+  .note { color: #64748b; font-size: 13px; line-height: 1.7; }
+  .ok { color: #15803d; font-weight: 600; }
+  .err { color: #b91c1c; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>登录摘要生成工具</h1>
+<div class="card">
+  <p class="note">任何电脑打开本页即可生成新的登录摘要。输入的用户名和密码<strong>只在你自己的浏览器里计算</strong>，不会发送到任何服务器，也不会保存。生成后复制 4 个数字，到 GitHub 编辑 <code>auth-config.js</code> 替换并提交即可生效。</p>
+  <label>用户名</label>
+  <input id="u" type="text" placeholder="例如 123">
+  <label>密码</label>
+  <input id="p" type="password" placeholder="请输入新密码">
+  <button id="gen">生成 auth-config.js 内容</button>
+  <p id="msg"></p>
+  <pre id="out" style="display:none"></pre>
+  <div>
+    <button id="copy" style="display:none">复制内容</button>
+    <a class="btn" id="goto" style="display:none" href="https://github.com/11maaa/HOOD-TOOL/edit/main/auth-config.js" target="_blank" rel="noopener">去 GitHub 修改 auth-config.js</a>
+  </div>
+</div>
+<script>
+const WASM_B64 = "AGFzbQEAAAABGgRgAAF/YAR/f39/AX5gAn9/AX9gBH9/f38AAg8BA2VudgZtZW1vcnkCAAADBgUBAgMAAAYVBH8BQQALfwFBAAt/AUEAC38BQQALBzQFB2dldFVQdHIAAwdnZXRQUHRyAAQKc2V0VGFyZ2V0cwACBnZlcmlmeQABBm1lbW9yeQIACvACBdIBAQR/IAJBxbvyiHhzIQQgA0HFu/KIeHMhAgNAIAEgBUoEQCAAIAVqLQAAIgMgBHNBk4OACGwhBCACIANzQZODgAhsIQIgBUEBaiEFDAELCwNAIAZBBEgEQCAEIARBEHZzQeuUr694bCIAQQ12IABzQbXcypV8bCIAQRB2IABzIQQgBkEBaiEGDAELCwNAIAdBBEgEQCACIAJBEHZzQeuUr694bCIAQQ12IABzQbXcypV8bCIAQRB2IABzIQIgB0EBaiEHDAELCyACrSAErUIghoQLewEBfiAAQQBMIABBgAFKciABQQBMciABQYABSnIEQEEADwsjAyMCIwEjAHJyckUEQEEADwtBgAkgAUG13MqVfEGv1tO+AhAAIQJBgAggAEG5893xeUHrlK+veBAAIwGtIwCtQiCGhFEEfyACIwOtIwKtQiCGhFEFQQALCxIAIAAkACABJAEgAiQCIAMkAwsFAEGACAsFAEGACQs=";
+const enc = new TextEncoder();
+function av(x) {
+  for (let r = 0; r < 4; r++) {
+    x ^= x >>> 16; x = Math.imul(x, -2048144789) >>> 0;
+    x ^= x >>> 13; x = Math.imul(x, -1028477387) >>> 0;
+    x ^= x >>> 16;
+  }
+  return x >>> 0;
+}
+function digest(s, s1, s2) {
+  let a = (2166136261 ^ s1) >>> 0, b = (2166136261 ^ s2) >>> 0;
+  for (const x of enc.encode(s)) {
+    a ^= x; a = Math.imul(a, 16777619) >>> 0;
+    b ^= x; b = Math.imul(b, 16777619) >>> 0;
+  }
+  return [av(a), av(b)];
+}
+async function loadWasm() {
+  const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+  const memory = new WebAssembly.Memory({ initial: 2 });
+  const mod = await WebAssembly.instantiate(bin, { env: { memory, abort() {} } });
+  return { ex: mod.instance.exports, memory };
+}
+document.getElementById('gen').onclick = async () => {
+  const u = document.getElementById('u').value.trim();
+  const p = document.getElementById('p').value;
+  const msg = document.getElementById('msg');
+  const out = document.getElementById('out');
+  if (!u || !p) { msg.className = 'err'; msg.textContent = '用户名和密码都不能为空'; return; }
+  const [uHi, uLo] = digest(u, 0x9e3779b9, 0x85ebca6b);
+  const [pHi, pLo] = digest(p, 0xc2b2ae35, 0x27d4eb2f);
+  // 用真实 WASM 自检，确保与线上校验完全一致
+  try {
+    const { ex, memory } = await loadWasm();
+    ex.setTargets(uHi, uLo, pHi, pLo);
+    const ub = enc.encode(u), pb = enc.encode(p);
+    new Uint8Array(memory.buffer, ex.getUPtr(), ub.length).set(ub);
+    new Uint8Array(memory.buffer, ex.getPPtr(), pb.length).set(pb);
+    if (ex.verify(ub.length, pb.length) !== 1) throw new Error('自检未通过');
+    msg.className = 'ok';
+    msg.textContent = '已生成并通过 WASM 自检，复制下面内容替换 auth-config.js 中的 4 个数字并提交';
+  } catch (e) {
+    msg.className = 'err';
+    msg.textContent = '自检失败：' + e.message;
+    return;
+  }
+  const text = [
+    '// 登录凭据摘要（不含明文密码）',
+    '// 在线生成工具：https://11maaa.github.io/HOOD-TOOL/gen-auth-digest.html',
+    'window.AUTH_DIGEST = {',
+    '  uHi: ' + uHi + ',',
+    '  uLo: ' + uLo + ',',
+    '  pHi: ' + pHi + ',',
+    '  pLo: ' + pLo,
+    '};'
+  ].join('\n');
+  out.textContent = text;
+  out.style.display = 'block';
+  document.getElementById('copy').style.display = 'inline-block';
+  document.getElementById('goto').style.display = 'inline-block';
+};
+document.getElementById('copy').onclick = async () => {
+  await navigator.clipboard.writeText(document.getElementById('out').textContent);
+  document.getElementById('msg').textContent = '已复制到剪贴板，去 GitHub 替换并 Commit 即可';
+};
+</script>
+</body>
+</html>
