@@ -610,9 +610,92 @@
 
 <script>
 
-/* 角度迭代序列 (G列) */
+/* ============================================================
+   力学求解内核：WebAssembly (solver.wasm)
+   核心公式已编译为二进制模块，前端仅传递参数并消费计算结果。
+   ============================================================ */
+let W = null, WASM_MEM = null;
+const INPUT_KEYS=[
+  'D9','F9','D10','F10','D11','F11','D12','F12','D13','F13','D14','F14','D15','F15',
+  'D16','D17','D18','D27','D30','F30','D44','gIx','gIz',
+  'mD9','mD10','mD11','mT9','mT10','mT11','mD15','mD16','mD17','mD18','mD31',
+  'sF15','sF20','sF21','sF22','sF33','maxAngle','hingeMode','sAngUp','sAngDown','sF13'
+];
+const M_KEYS=['D9','D10','D11','D15','D16','D17','D18','D19','D20','D24','D25','D26','D27','D28','D29','D30','D31'];
+const S_KEYS=['F12','F13','F14','F15','F16','F19','F23','F24','F25','F26','F17','F18','F27','F28','F31','F32','OK','F33'];
+const ROW_KEYS=[
+  'g','H','I','J','K','L','M','levM','N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
+  'AA','AB','AC','AD','AF','AG','AH','AI','AJ','AK','AL','AM','AN','AO','AP','AQ','AR',
+  'AT','AU','AV','AW','AX','AY','AZ','BA','BB','BC','BG','BI','AS','closed','springK',
+  'springForceMax','sAPu','sBDu','sBEu','sAPd','sBDd','sBEd'
+];
 
-const ANGLES=[0,0.1,0.3,0.5,0.9,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62];
+async function initWasm(){
+  const resp = await fetch('solver.wasm');
+  if(!resp.ok) throw new Error('无法加载计算模块 solver.wasm (HTTP '+resp.status+')');
+  const bytes = await resp.arrayBuffer();
+  const memory = new WebAssembly.Memory({ initial: 48 });
+  const obj = await WebAssembly.instantiate(bytes, {
+    env: { memory, abort: ()=>{ throw new Error('计算模块执行异常'); } }
+  });
+  WASM_MEM = memory;
+  W = obj.instance.exports;
+  initMotionCanvas();
+  run();
+  autoLoadFromDataMgr();
+}
+function tempToFriction(t){ return W ? W.tempFriction(t) : 0.3; }
+function springKFromParams(){
+  const F20=num('sF20',31),F21=num('sF21',6),F22=num('sF22',4);
+  return W ? W.springK(F20,F21,F22) : NaN;
+}
+function wireFromK(K,F19){ return W ? W.wireFromK(K,F19) : 0; }
+
+function run(){
+  if(!W) return;
+  syncHingeModeUI();
+  const p = readInputs();
+  const inF = new Float64Array(WASM_MEM.buffer, W.getInPtr(), INPUT_KEYS.length);
+  for(let i=0;i<INPUT_KEYS.length;i++) inF[i] = p[INPUT_KEYS[i]] || 0;
+  let maxA = num('maxAngle',62);
+  if(isNaN(maxA)||maxA<0) maxA=0;
+  if(maxA>62) maxA=62;
+  inF[39] = maxA;
+  inF[40] = hingeMode==='gooseneck' ? 1 : 0;
+  inF[41] = num('sAngUp',20);
+  inF[42] = num('sAngDown',20);
+  W.solve();
+  const out = new Float64Array(WASM_MEM.buffer, W.getOutPtr(), 37 + W.getMaxRows() * W.getRowFields());
+  let idx = 0;
+  const rowCount = out[idx++];
+  const M = {}; for(const k of M_KEYS) M[k] = out[idx++];
+  const S = {}; for(const k of S_KEYS) S[k] = out[idx++];
+  p.sF13 = out[idx++];
+  const rows = [];
+  for(let r=0;r<rowCount;r++){
+    const o = {}; for(const k of ROW_KEYS) o[k] = out[idx++];
+    o.Y = o.Y >= 0.5 ? 'OK' : 'NG';
+    rows.push(o);
+  }
+  S.OK = S.OK >= 0.5 ? 'OK' : 'NG，增加初始长度';
+  renderMotor(M); renderSpring(S); renderKPI(rows,M,S); renderTable(rows);
+  const f26=document.getElementById('sF26'); if(f26)f26.value=fmt(S.F26);
+  drawAll(rows);
+  window._report={p:p,M:M,S:S,rows:rows};
+  refreshMotion(rows,p);
+  const tb=document.getElementById('tableBadge'); if(tb)tb.textContent=rows.length+" 行";
+  const cb=document.getElementById('curveBadge'); if(cb)cb.textContent=CHARTS.length+" 图";
+  syncSliderFromParams();
+  syncCompressSlider();
+}
+
+initWasm().catch(err=>{
+  console.error(err);
+  const b=document.getElementById('tableBadge'); if(b)b.textContent='计算模块加载失败';
+});
+
+
+
 
 const G=6.283/2; // 未用
 
@@ -678,49 +761,6 @@ function setHingeMode(m){
 
 function num(id,def){const e=document.getElementById(id);const v=parseFloat(e.value);return isNaN(v)?def:v;}
 
-/* 摩擦系数—温度关系：分段线性插值曲线（标定锚点固定）
-
-   标定点：低温(-20°C)→0.45 · 常温(25°C)→0.3 · 高温(60°C)→0.25
-
-   温度输入越界时按最近端斜率线性外推。 */
-
-const TEMP_ANCHORS=[{t:-20,mu:0.45},{t:25,mu:0.3},{t:60,mu:0.25}];
-
-function tempToFriction(t){
-
-  const a=TEMP_ANCHORS;
-
-  if(t<=a[0].t){
-
-    const k=a[1].t-a[0].t||1, slope=(a[1].mu-a[0].mu)/k;
-
-    return a[0].mu+slope*(t-a[0].t);
-
-  }
-
-  if(t>=a[2].t){
-
-    const k=a[2].t-a[1].t||1, slope=(a[2].mu-a[1].mu)/k;
-
-    return a[2].mu+slope*(t-a[2].t);
-
-  }
-
-  for(let i=1;i<a.length;i++){
-
-    if(t<=a[i].t){
-
-      const k=a[i].t-a[i-1].t||1;
-
-      return a[i-1].mu+(t-a[i-1].t)/k*(a[i].mu-a[i-1].mu);
-
-    }
-
-  }
-
-  return a[2].mu;
-
-}
 
 function onTempInput(){
 
@@ -778,635 +818,14 @@ function readInputs(){
 
 
 
-/* ----阻尼器摩擦扭矩—温度关系表 (来自图片) ----
 
-   列为阻尼器常温(额定)扭矩等级：+20°C 时摩擦扭矩 = 额定扭矩。
 
-   行为不同温度下的实测摩擦扭矩 (Nm)。 */
 
-const DAMPER_TORQUE_TABLE=[
-
-  {nominal:0.0, m30:0.00, p20:0.00, p80:0.00},
-
-  {nominal:0.1, m30:0.13, p20:0.10, p80:0.08},
-
-  {nominal:0.3, m30:0.38, p20:0.30, p80:0.23},
-
-  {nominal:0.45,m30:0.56, p20:0.45, p80:0.34},
-
-  {nominal:0.55,m30:0.69, p20:0.55, p80:0.41}
-
-];
-
-/* 在“阻尼器扭矩等级(nominal)”维度上线性插值某温度列(-30/20/80°C)的摩擦扭矩。
-
-   若输入扭矩等级不落在表中，则按相邻等级线性插值（“无对应阻尼力矩按规律来”）。 */
-
-function interpTorqueByNominal(nominal,col){
-
-  const t=DAMPER_TORQUE_TABLE;
-
-  if(nominal<=t[0].nominal)return t[0][col];
-
-  if(nominal>=t[t.length-1].nominal)return t[t.length-1][col];
-
-  for(let i=1;i<t.length;i++){
-
-    if(nominal<=t[i].nominal){
-
-      const span=t[i].nominal-t[i-1].nominal||1;
-
-      const k=(nominal-t[i-1].nominal)/span;
-
-      return t[i-1][col]+k*(t[i][col]-t[i-1][col]);
-
-    }
-
-  }
-
-  return t[t.length-1][col];
-
-}
-
-/* 温度→扭矩缩放因子（以 +20°C 为 1.0），在温度维度上分段线性插值/外推。 */
-
-function damperTorqueFactor(nominal,temp){
-
-  if(!nominal||nominal<=0)return 0;
-
-  const denom=interpTorqueByNominal(nominal,'p20')||1;
-
-  const fM30=interpTorqueByNominal(nominal,'m30')/denom;
-
-  const fP80=interpTorqueByNominal(nominal,'p80')/denom;
-
-  const anchors=[{t:-30,f:fM30},{t:20,f:1},{t:80,f:fP80}];
-
-  if(temp<=anchors[0].t){
-
-    const k=anchors[1].t-anchors[0].t||1, slope=(anchors[1].f-anchors[0].f)/k;
-
-    return anchors[0].f+slope*(temp-anchors[0].t);
-
-  }
-
-  if(temp>=anchors[2].t){
-
-    const k=anchors[2].t-anchors[1].t||1, slope=(anchors[2].f-anchors[1].f)/k;
-
-    return anchors[2].f+slope*(temp-anchors[2].t);
-
-  }
-
-  for(let i=1;i<anchors.length;i++){
-
-    if(temp<=anchors[i].t){
-
-      const k=anchors[i].t-anchors[i-1].t||1;
-
-      return anchors[i-1].f+(temp-anchors[i-1].t)/k*(anchors[i].f-anchors[i-1].f);
-
-    }
-
-  }
-
-  return anchors[2].f;
-
-}
-
-/* 阻尼器在指定温度下的摩擦扭矩：
-
-   常温扭矩 roomTorque 为“常温温度 roomTemp”下的扭矩；
-
-   低温/高温扭矩按表中的温度规律缩放（无对应温度/扭矩时线性插值）。 */
-
-function damperTorqueAt(roomTorque,nominal,temp,roomTemp){
-
-  if(roomTorque<=0)return 0;
-
-  return roomTorque*damperTorqueFactor(nominal,temp)/damperTorqueFactor(nominal,roomTemp);
-
-}
-
-
-
-/* ----电机相关计算 (sheet4) ---- */
-
-function calcMotor(p){
-
-  const R={D9:p.mD9,D10:p.mD10,D11:p.mD11,D15:p.mD15,D16:p.mD16,D17:p.mD17,D18:p.mD18,D31:p.mD31};
-
-  // 阻尼器扭矩：常温=输入；低温/高温按图片“温度—摩擦扭矩”表插值（无对应温度/扭矩时按规律线性插值）
-
-  R.D19=damperTorqueAt(p.mD18,p.mD18,p.mT10,p.mT9); // 低温扭矩
-
-  R.D20=damperTorqueAt(p.mD18,p.mD18,p.mT11,p.mT9); // 高温扭矩
-
-  R.D24=R.D18/1000;
-
-  R.D25=R.D24+R.D18;
-
-  R.D26=R.D24+R.D19;
-
-  R.D27=R.D24+R.D20;
-
-  R.D28=(2*3.14*R.D25)/(R.D31*R.D17)*1000;  // F=T*2π/(导程×丝杆传动效率)
-
-  R.D29=(2*3.14*R.D26)/(R.D31*R.D17)*1000;
-
-  R.D30=(2*3.14*R.D27)/(R.D31*R.D17)*1000;
-
-  return R;
-
-}
-
-
-
-/* ----单行主表计算---- */
-
-function computeRow(p,M,g,pre){
-
-  const D=p;
-
-  // 几何派生
-
-  const E23=Math.atan(Math.abs(D.F9-D.F12)/Math.abs(D.D9-D.D12));
-
-  const D23=E23*180/3.14;
-
-  const D31=Math.sqrt((D.D9-D.D10)*(D.D9-D.D10)+(D.F9-D.F10)*(D.F9-D.F10));
-
-  const D32=Math.sqrt((D.D10-D.D11)*(D.D10-D.D11)+(D.F10-D.F11)*(D.F10-D.F11));
-
-  const D33=D31*D31, D34=D32*D32;
-
-  const D35=Math.sqrt((D.D9-D.D12)*(D.D9-D.D12)+(D.F9-D.F12)*(D.F9-D.F12));
-
-  const E36=Math.atan(Math.abs((D.F10-D.F9)/(D.D10-D.D9)));
-
-  const D36=E36*180/3.14;
-
-  const E37=Math.atan(Math.abs((D.F14-D.F9)/(D.D14-D.D9)));
-
-  const D37=E37*180/3.14;
-
-  const D38=Math.sqrt((D.D14-D.D9)*(D.D14-D.D9)+(D.F14-D.F9)*(D.F14-D.F9));
-
-  const D39=Math.sqrt((D.D13-D.D14)*(D.D13-D.D14)+(D.F13-D.F14)*(D.F13-D.F14)); // 闭合长度
-
-  const D40=Math.sqrt((D.D9-D.D15)*(D.D9-D.D15)+(D.F9-D.F15)*(D.F9-D.F15));
-
-  const E41=Math.atan(Math.abs(D.F9-D.F15)/Math.abs(D.D9-D.D15));
-
-  const D42=Math.sqrt((D.D9-D.D30)*(D.D9-D.D30)+(D.F9-D.F30)*(D.F9-D.F30));
-
-  const D43=Math.atan(Math.abs((D.F9-D.F30)/(D.D9-D.D30)));
-
-  const D45=Math.sqrt((D.D11-D.D12)*(D.D11-D.D12)+(D.F11-D.F12)*(D.F11-D.F12));
-
-
-
-  // 铰链旋转角度序列：H列 = D23 + G
-
-  const H=D23+g;
-
-  const I=Math.cos(H*3.14/180)*D35;
-
-  const J=Math.sin(H*3.14/180)*D35;
-
-  const O=I+D.D12;
-
-  const P=J+D.F12;
-
-
-
-  // S 与 T (四连杆解算，行7公式)
-
-  let S=Math.sqrt((O-D.D11)*(O-D.D11)+(P-D.F11)*(P-D.F11));
-
-  // radic = 2*(D33+D34)/S² - (D33-D34)²/S⁴ - 1  (Excel 行7公式)
-
-  let radic=2*(D33+D34)/(S*S)-(D33-D34)*(D33-D34)/(S*S*S*S)-1;
-
-  let Rterm=Math.sqrt(Math.abs(radic));
-
-  const Q=(O+D.D11)/2+(D33-D34)*(D.D11-O)/2/S/S-Rterm*(D.F11-P)/2;
-
-  const R=(P+D.F11)/2+(D33-D34)*(D.F11-P)/2/S/S-(-Rterm*(D.D11-O)/2);
-
-  // T = -sqrt(...)*(D11-O)/2 (行7 T7)
-
-  const T=-Rterm*(D.D11-O)/2;
-
-
-
-  // K 铰链臂旋转角度
-
-  const K=Math.atan(Math.abs((R-P)/(Q-O)))*180/3.14;
-
-  const L=K-D36;  // 机盖打开角度
-
-
-
-  // 气弹簧活动点 U,V
-
-  const U=D.F14<D.F9 ? O-D38*Math.cos((L-D37)*3.14/180) : O-D38*Math.cos((L+D37)*3.14/180);
-
-  const V=D.F14<D.F9 ? P+D38*Math.sin((L-D37)*3.14/180) : P+D38*Math.sin((L+D37)*3.14/180);
-
-
-
-  // 电撑杆总长 W、行程 X
-
-  const W=Math.sqrt((U-D.D13)*(U-D.D13)+(V-D.F13)*(V-D.F13));
-
-  const X=W-D39;
-
-  const Y=W>2*X+180?"OK":"NG";
-
-
-
-  // 质心 AL,AM
-
-  const AL=D.F15<D.F9 ? O-D40*Math.cos(L*3.14/180-E41) : O-D40*Math.cos(L*3.14/180+E41);
-
-  const AM=D.F15<D.F9 ? P+D40*Math.sin(L*3.14/180-E41) : P+D40*Math.sin(L*3.14/180+E41);
-
-
-
-  // 操作力动点 AN,AO
-
-  const AN=D.F30<D.F9 ? O-D42*Math.cos(L*3.14/180-D43) : O-D42*Math.cos(L*3.14/180+D43);
-
-  const AO=D.F30<D.F9 ? P+D42*Math.sin(L*3.14/180-D43) : P+D42*Math.sin(L*3.14/180+D43);
-
-
-
-  // 铰链臂斜率/截距 & BC斜率/截距
-
-  const AZ=(D.F12-P)/(D.D12-O);
-
-  const BA=P-AZ*O;
-
-  const BB=(D.F11-R)/(D.D11-Q);
-
-  const BC=R-BB*Q;
-
-
-
-  // 瞬心 AP,AQ
-
-  const AP=(BC-BA)/(AZ-BB);
-
-  const AQ=AZ*AP+BA;
-
-
-
-  // 电撑杆力臂 M (用 levM 避免遮蔽参数 M)
-
-  const levM=Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13))/(Math.sqrt((U-D.D13)*(U-D.D13)+(V-D.F13)*(V-D.F13)));
-
-
-
-  // 重力矩 BG
-
-  const BG=D.D16*10*Math.abs(AL-AP)/1000;
-
-
-
-  // 弹簧 (sheet5) -行程依赖
-
-  // Z = F14(弹簧行程) - X + F15(压缩距离)
-
-  // F14 = sF13 - F12(闭合长度=D39)
-
-  const sprF14=D.sF13-D39;
-
-  const Z=sprF14-X+D.sF15;
-
-  // 弹簧刚度 K = sheet5!F23 = (4*F24-1)/(4*F24-4)+0.615/F24, F24=F19/F22=(F20+F21)/2/F22
-
-  const sprF19=(D.sF20+D.sF21)/2;
-
-  const sprF24=sprF19/D.sF22;
-
-  const sprK=(4*sprF24-1)/(4*sprF24-4)+0.615/sprF24;
-
-  const springForce=sprK*Z; // 单根弹力 AA = D62*Z
-
-  const AB=springForce*levM/1000*D.D17; // 双根弹簧力矩 = AA*M/1000*2
-
-  const AC=M.D28*D.D17*levM/1000;       // 双根常温阻尼力矩 = D28*2*M/1000
-
-  const AH=(BG+M.D28*D.D17*levM/1000-AB)/2+D.D18;
-
-  const AI=(-BG+AB+M.D28*D.D17*levM/1000)/2+D.D18;
-
-  const AJ=AH/levM*1000;
-
-  const AK=AI/levM*1000;
-
-  // 电机扭矩 AF,AG
-
-  const AF=AJ*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
-
-  const AG=AK*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
-
-  // 电机转速 AD
-
-  const AD=-17357*AF/1000+6075;
-
-  // 操作力力臂 AR
-
-  const AR=Math.abs(AN-AP);
-
-  // 手动力 AT~AY
-
-  const AT=(AB-BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AU=(-AB+BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AV=(AB-BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AW=(-AB+BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AX=(AB-BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AY=(-AB+BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-
-
-  const BI=Math.abs(AL-AP);            // 重力臂
-
-  const AS=springForce+AJ-M.D28;       // 电撑杆平坡常温输出力
-
-  return {g,H,I,J,K,L,M:levM,levM,N:Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13)),
-
-    O,P,Q,R,S,T,U,V,W,X,Y,Z,AA:springForce,AB,AC,AD,AF,AG,AH,AI,AJ,AK,AL,AM,AN,AO,AP,AQ,
-
-    AR,AT,AU,AV,AW,AX,AY,AZ,BA,BB,BC,BG,BI,AS,closed:D39,springK:sprK,springForceMax:sprK*Z};
-
-}
-
-
-
-/* ----鹅颈式铰链单行主表计算----
-
-   机盖绕固定瞬心(gIx,gIz)旋转，开启角度 g = 瞬心—操作点连线前后夹角。
-
-   电撑杆活动点E、机盖重心、操作点均取闭合状态坐标，随瞬心旋转。 */
-
-function computeRowGooseneck(p,M,g){
-
-  const D=p;
-
-  const iX=D.gIx, iZ=D.gIz;
-
-  const a=-g*3.14/180, cosA=Math.cos(a), sinA=Math.sin(a);
-
-  function rot(px,pz){
-
-    const dx=px-iX, dz=pz-iZ;
-
-    return {x:iX+dx*cosA-dz*sinA, z:iZ+dx*sinA+dz*cosA};
-
-  }
-
-  const L=g; // 开启角度
-
-  const AP=iX, AQ=iZ; // 固定瞬心
-
-  const E0=rot(D.D14,D.F14); const U=E0.x, V=E0.z;   // 电撑杆活动点
-
-  const Gr=rot(D.D15,D.F15); const AL=Gr.x, AM=Gr.z; // 机盖重心
-
-  const Op=rot(D.D30,D.F30); const AN=Op.x, AO=Op.z; // 开启操作点
-
-
-
-  const closed=Math.sqrt((D.D14-D.D13)*(D.D14-D.D13)+(D.F14-D.F13)*(D.F14-D.F13));
-
-  const W=Math.sqrt((U-D.D13)*(U-D.D13)+(V-D.F13)*(V-D.F13)); // 电撑杆总长
-
-  const X=W-closed;                                          // 行程
-
-  const Y=W>2*X+180?"OK":"NG";
-
-
-
-  // 电撑杆力臂 M = 瞬心到电撑杆作用线的垂距
-
-  const levM=Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13))/W;
-
-
-
-  // 重力矩 BG（绕瞬心）
-
-  const BG=D.D16*10*Math.abs(AL-AP)/1000;
-
-
-
-  // 弹簧 (与四连杆一致)
-
-  const sprF14=D.sF13-closed;
-
-  const Z=sprF14-X+D.sF15;
-
-  const sprF19=(D.sF20+D.sF21)/2;
-
-  const sprF24=sprF19/D.sF22;
-
-  const sprK=(4*sprF24-1)/(4*sprF24-4)+0.615/sprF24;
-
-  const springForce=sprK*Z;                 // 单根弹力
-
-  const AB=springForce*levM/1000*D.D17;     // 双根弹簧力矩
-
-  const AC=M.D28*D.D17*levM/1000;           // 双根常温阻尼力矩
-
-  const AH=(BG+M.D28*D.D17*levM/1000-AB)/2+D.D18;
-
-  const AI=(-BG+AB+M.D28*D.D17*levM/1000)/2+D.D18;
-
-  const AJ=AH/levM*1000;
-
-  const AK=AI/levM*1000;
-
-  const AF=AJ*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
-
-  const AG=AK*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
-
-  const AD=-17357*AF/1000+6075;
-
-  const AR=Math.abs(AN-AP);                 // 操作力力臂
-
-  const AT=(AB-BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AU=(-AB+BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AV=(AB-BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AW=(-AB+BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AX=(AB-BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const AY=(-AB+BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
-
-  const BI=Math.abs(AL-AP);
-
-  const AS=springForce+AJ-M.D28;
-
-  return {g,L,M:levM,levM,N:Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13)),
-
-    O:AL,P:AM,Q:AL,R:AM,U,V,W,X,Y,Z,AA:springForce,AB,AC,AD,AF,AG,AH,AI,AJ,AK,AL,AM,AN,AO,AP,AQ,
-
-    AR,AT,AU,AV,AW,AX,AY,BG,BI,AS,closed,springK:sprK,springForceMax:sprK*Z};
-
-}
-
-
-
-/* ----上坡/下坡 (sheet2/3) 计算---- */
-
-function addSlope(p,M,rows){
-
-  const angU=num('sAngUp',20), angD=num('sAngDown',20), PI2=3.14;
-
-  // 绕原点旋转 angU° 后的 X 坐标 (上坡)
-
-  function rotX(x,z){
-
-    const a=Math.atan(Math.abs(z/(x+2000)))*180/PI2;
-
-    const L=Math.sqrt((x+2000)*(x+2000)+z*z);
-
-    return x-(Math.abs(x+2000)-L*Math.cos((a+angU)*PI2/180));
-
-  }
-
-  // 下坡反射轴 $D$9 = 固定点绕原点旋转 angD° 后 X
-
-  const a0=Math.atan(Math.abs(p.F13/(p.D13+2000)))*180/PI2;
-
-  const L0=Math.sqrt((p.D13+2000)*(p.D13+2000)+p.F13*p.F13);
-
-  const D9=p.D13-(Math.abs(p.D13+2000)-L0*Math.cos((a0+angD)*PI2/180));
-
-  rows.forEach(r=>{
-
-    const Cu=rotX(r.AL,r.AM), Iu=rotX(r.AP,r.AQ), Opu=rotX(r.AN,r.AO);
-
-    const APu=p.D16*10*Math.abs(Cu-Iu)/1000;   // 上坡重力矩
-
-    const AUu=Math.abs(Opu-Iu);                // 上坡操作力力臂
-
-    r.sAPu=APu;
-
-    r.sBDu=(r.AB-APu+M.D28*2*r.levM/1000+p.D18)/AUu*1000; // 上坡手动关闭力
-
-    r.sBEu=(-r.AB+APu+M.D28*2*r.levM/1000+p.D18)/AUu*1000;// 上坡手动开启力
-
-    const Cd=2*D9-Cu, Id=2*D9-Iu, Opd=2*D9-Opu;
-
-    const APd=p.D16*10*Math.abs(Cd-Id)/1000;   // 下坡重力矩
-
-    const AUd=Math.abs(Opd-Id);                // 下坡操作力力臂
-
-    r.sAPd=APd;
-
-    r.sBDd=(r.AB-APd+M.D28*2*r.levM/1000+p.D18)/AUd*1000; // 下坡手动关闭力
-
-    r.sBEd=(-r.AB+APd+M.D28*2*r.levM/1000+p.D18)/AUd*1000;// 下坡手动开启力
-
-  });
-
-}
-
-
-
-/* ----弹簧表---- */
-
-function calcSpringAll(p,M,rows){
-
-  const closed=rows[0].closed;
-
-  const F12=closed;
-
-  const F13=p.sF13;
-
-  const F14=F13-F12;
-
-  const F15=p.sF15;
-
-  const F16=F12-F14;
-
-  const F19=(p.sF20+p.sF21)/2;
-
-  const F24=F19/p.sF22;
-
-  const F23=(4*F24-1)/(4*F24-4)+0.615/F24;
-
-  // 弹簧最大力 = 最大AA（行程最小、压缩最大处）
-
-  let F25=0; rows.forEach(r=>{if(r.springForceMax>F25)F25=r.springForceMax;});
-
-  // 弹簧受到最小的力 = 开启最大时刻（行程最大、压缩最小处）的弹簧力 = 最后一行 AA
-
-  const F26=rows.length?rows[rows.length-1].springForceMax:0;
-
-  const F17=F23*8*F25*F19/3.14/Math.pow(p.sF22,3);
-
-  const F18=F23*8*F26*F19/3.14/Math.pow(p.sF22,3);
-
-  const F27=(F17+F18)*0.5;
-
-  const F28=(F17-F18)/2;
-
-  const F31=(p.sF33*Math.pow(p.sF22,4))/(8*Math.pow(F19,3)*F23)+1.5;
-
-  const F32=p.sF22*F31*1.03;
-
-  const OK=F13>2*F14+235?"OK":"NG，增加初始长度";
-
-  return {F12,F13,F14,F15,F16,F19,F23,F24,F25,F26,F17,F18,F27,F28,F31,F32,OK,F33:p.sF33};
-
-}
 
 
 
 /* ----弹簧刚度滑块---- */
 
-function springKFromParams(){
-
-  const F20=num('sF20',31),F21=num('sF21',6),F22=num('sF22',4);
-
-  const F19=(F20+F21)/2;
-
-  if(F22<=0||F19<=0)return NaN;
-
-  const F24=F19/F22;
-
-  return (4*F24-1)/(4*F24-4)+0.615/F24;
-
-}
-
-function wireFromK(K,F19){
-
-  let lo=0.05,hi=F19*0.999;
-
-  for(let i=0;i<80;i++){
-
-    const mid=(lo+hi)/2,F24=F19/mid;
-
-    const k=(4*F24-1)/(4*F24-4)+0.615/F24;
-
-    if(k<K)lo=mid;else hi=mid;
-
-  }
-
-  return (lo+hi)/2;
-
-}
 
 function onKSlider(v){
 
@@ -2898,75 +2317,6 @@ function refreshMotion(rows,p){
 
 /* ----主流程---- */
 
-/* ----迭代表构建：截断到打开角 L 的峰值，消除折返分支----
-
-   与 welcome 文件"JD>θ 即 break"、以及本文件 drawAll 曲线的峰值截断逻辑一致。 */
-
-function buildRows(p,M,maxA){
-
-  const all=[];
-
-  ANGLES.forEach(g=>{ if(g<=maxA) all.push(hingeMode==='gooseneck'?computeRowGooseneck(p,M,g):computeRow(p,M,g)); });
-
-  if(!all.length) return all;
-
-  let peak=0;
-
-  for(let i=1;i<all.length;i++) if(all[i].L>all[peak].L) peak=i;
-
-  return all.slice(0,peak+1);
-
-}
-
-
-
-function run(){
-
-  syncHingeModeUI();
-
-  const p=readInputs();
-
-  const M=calcMotor(p);
-
-  // 最大开启角度：限制迭代表/曲线/汇总只计算到该角度
-
-  let maxA=num('maxAngle',62);
-
-  if(isNaN(maxA)||maxA<0)maxA=0;
-
-  if(maxA>62)maxA=62;
-
-  let rows=buildRows(p,M,maxA);
-
-  // 电撑杆总长 = 峰值开启角度对应的电撑杆长度 W（非输入项，自动推导）
-
-  p.sF13=rows[rows.length-1].W;
-
-  rows=buildRows(p,M,maxA);
-
-  const S=calcSpringAll(p,M,rows);
-
-  addSlope(p,M,rows);
-
-  renderMotor(M); renderSpring(S); renderKPI(rows,M,S); renderTable(rows);
-
-  const f26=document.getElementById('sF26'); if(f26)f26.value=fmt(S.F26);
-
-  drawAll(rows);
-
-  window._report={p:p,M:M,S:S,rows:rows};
-
-  refreshMotion(rows,p);
-
-  const tb=document.getElementById('tableBadge'); if(tb)tb.textContent=rows.length+" 行";
-
-  const cb=document.getElementById('curveBadge'); if(cb)cb.textContent=CHARTS.length+" 图";
-
-  syncSliderFromParams();
-
-  syncCompressSlider();
-
-}
 
 function resetAll(){
 
@@ -3017,6 +2367,7 @@ initMotionCanvas();
 run();
 
 autoLoadFromDataMgr();
+
 
 </script>
 

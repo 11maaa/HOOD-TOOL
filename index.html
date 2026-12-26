@@ -912,6 +912,31 @@
 
     <script>
 
+
+        // ================== WebAssembly 登录校验模块 ==================
+        let authExports = null;
+        let authMemory = null;
+        const authReady = (async function () {
+            const resp = await fetch('auth.wasm');
+            if (!resp.ok) throw new Error('auth module load failed: ' + resp.status);
+            authMemory = new WebAssembly.Memory({ initial: 2 });
+            const result = await WebAssembly.instantiate(await resp.arrayBuffer(), {
+                env: { memory: authMemory, abort: function () {} }
+            });
+            authExports = result.instance.exports;
+            return authExports;
+        })();
+        const authEncoder = new TextEncoder();
+        async function verifyAuth(username, password) {
+            const ex = await authReady;
+            const u = authEncoder.encode(username);
+            const p = authEncoder.encode(password);
+            if (u.length > 128 || p.length > 128) return false;
+            new Uint8Array(authMemory.buffer, ex.getUPtr(), u.length).set(u);
+            new Uint8Array(authMemory.buffer, ex.getPPtr(), p.length).set(p);
+            return ex.verify(u.length, p.length) === 1;
+        }
+
         // 页面元素
 
         const loginPage = document.getElementById('loginPage');
@@ -1018,7 +1043,7 @@
 
         // 登录表单提交
 
-        loginForm.addEventListener('submit', function(event) {
+        loginForm.addEventListener('submit', async function(event) {
 
             event.preventDefault();
 
@@ -1044,9 +1069,15 @@
 
             
 
-            // 简单模拟验证（实际应用中需使用服务器端验证）
-
-            if (username === '123' && password === '123') {
+            // 校验逻辑已编译进 auth.wasm
+            let authOk = false;
+            try {
+                authOk = await verifyAuth(username, password);
+            } catch (err) {
+                showError('安全校验模块加载失败，请刷新页面重试');
+                return;
+            }
+            if (authOk) {
 
                 // 登录成功
 
