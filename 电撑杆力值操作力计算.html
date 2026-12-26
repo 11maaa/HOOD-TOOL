@@ -1,0 +1,3025 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>电撑杆力值计算</title>
+
+<style>
+
+  :root{--bg:#f4f6fb;--card:#fff;--ink:#1f2937;--muted:#6b7280;--accent:#2563eb;--accent2:#0ea5e9;--border:#e5e7eb;--yellow:#fff9db;--yb:#f6d565;--ok:#16a34a;--ng:#dc2626;}
+
+  *{box-sizing:border-box;margin:0;padding:0}
+
+  body{font-family:"Microsoft YaHei","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+
+  header{background:linear-gradient(135deg,#1e3a8a,#2563eb,#0ea5e9);color:#fff;padding:22px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  header h1{font-size:22px;letter-spacing:1px}
+
+  header p{font-size:13px;opacity:.9;margin-top:4px}
+
+  .report-btn{background:#fff;color:#1e3a8a;border:none;border-radius:9px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:.15s;white-space:nowrap}
+
+  .report-btn:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(0,0,0,.22)}
+
+  .wrap{max-width:1600px;margin:0 auto;padding:18px}
+
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+
+  @media(max-width:1100px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+
+  .card>h2{font-size:14px;padding:12px 16px;background:#f8fafc;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+
+  .card>h2 .badge{margin-left:auto;font-size:11px;font-weight:600;color:var(--accent);background:#e0ecff;padding:2px 8px;border-radius:20px}
+
+  .panel{padding:14px}
+
+  .group{margin-bottom:16px}
+
+  .group h3{font-size:12px;color:var(--muted);margin-bottom:10px;border-left:3px solid var(--accent);padding-left:8px}
+
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+
+  .field{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:13px}
+
+  .field label{color:#374151;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .field input{width:86px;padding:5px 7px;border:1px solid var(--border);border-radius:7px;font-size:13px;text-align:right;outline:none;transition:.15s}
+
+  .field select{width:86px;padding:5px 7px;border:1px solid var(--border);border-radius:7px;font-size:13px;outline:none;transition:.15s;background:#fff;cursor:pointer}
+
+  .field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+
+  .field input.y{background:var(--yellow);border-color:var(--yb)}
+
+  .coord{display:grid;grid-template-columns:78px 1fr 1fr;align-items:center;gap:6px;margin-bottom:6px;font-size:13px}
+
+  .coord .l{color:#374151;white-space:nowrap}
+
+  .coord .pair{display:flex;align-items:center;gap:4px}
+
+  .coord .pair span{color:var(--muted);font-size:11px}
+
+  .coord input{width:100%;padding:5px 7px;border:1px solid var(--border);border-radius:7px;font-size:13px;text-align:right;outline:none;transition:.15s;background:var(--yellow);border-color:var(--yb)}
+
+  .coord input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+
+  .unit{color:var(--muted);font-size:12px;width:34px}
+
+  .slider-row{background:linear-gradient(135deg,#eef2ff,#e0ecff);border:1px solid #dbe3ff;border-radius:9px;padding:10px 12px;margin-bottom:10px}
+
+  .slider-row .sr-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:#1e3a8a;margin-bottom:6px}
+
+  .slider-row .sr-val{font-size:13px;color:var(--accent)}
+
+  .slider-row input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;height:6px}
+
+  .slider-row .sr-hint{font-size:11px;color:var(--muted);margin-top:4px}
+
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);padding:10px 14px;background:#fffdf5;border-top:1px dashed var(--yb)}
+
+  .legend .sw{width:12px;height:12px;border-radius:3px;background:var(--yellow);border:1px solid var(--yb);display:inline-block;vertical-align:-2px;margin-right:4px}
+
+  .mode-toggle{display:flex;gap:8px;margin-bottom:6px}
+
+  .mode-btn{flex:1;padding:9px;border:1px solid #dbe3ff;border-radius:9px;background:#f8fafc;color:#475569;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+
+  .mode-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
+
+  .mode-hint{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}
+
+  .actions{display:flex;gap:10px;padding:12px 14px}
+
+  .btn{flex:1;padding:10px;border:none;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));transition:.15s}
+
+  .btn:hover{filter:brightness(1.08)}
+
+  .btn.ghost{background:#eef2ff;color:var(--accent);border:1px solid #dbe3ff}
+
+  .btn.small{flex:0 0 auto;padding:6px 12px;font-size:12px}
+
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:1000}
+
+  .overlay.show{display:flex}
+
+  .modal{background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.3);width:min(560px,92vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden}
+
+  .modal-head{display:flex;align-items:center;gap:8px;padding:14px 18px;background:#f8fafc;border-bottom:1px solid var(--border)}
+
+  .modal-head h3{font-size:15px;flex:1}
+
+  .modal-x{border:none;background:#eef2ff;color:var(--accent);border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:15px;line-height:1}
+
+  .modal-body{padding:14px 18px;overflow:auto}
+
+  .save-name{display:flex;gap:8px;margin-bottom:12px}
+
+  .save-name input{flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;outline:none}
+
+  .save-name input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+
+  .save-list .empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 0}
+
+  .save-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;margin-bottom:8px;background:#fff;transition:.15s}
+
+  .save-item:hover{border-color:var(--accent);box-shadow:0 2px 8px rgba(37,99,235,.12)}
+
+  .save-item .si-name{flex:1;font-size:13px;font-weight:600}
+
+  .save-item .si-time{font-size:11px;color:var(--muted)}
+
+  .save-item .si-btn{border:none;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+
+  .save-item .si-load{background:var(--accent);color:#fff}
+
+  .save-item .si-del{background:#fee2e2;color:var(--ng)}
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+
+  .kpi{background:linear-gradient(160deg,#f8fafc,#fff);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+
+  .kpi .k{font-size:12px;color:var(--muted)}
+
+  .kpi .v{font-size:19px;font-weight:700;color:var(--accent);margin-top:4px}
+
+  .kpi .v.ok{color:var(--ok)} .kpi .v.ng{color:var(--ng)}
+
+  .kpi .sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+  .table-wrap{overflow:auto;max-height:70vh}
+
+  table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+
+  th{position:sticky;top:0;background:#1e293b;color:#fff;padding:8px 10px;font-weight:600;text-align:right;z-index:2}
+
+  td{padding:6px 10px;text-align:right;border-bottom:1px solid #f1f5f9}
+
+  th:first-child,td:first-child{text-align:center;position:sticky;left:0;background:#fff;z-index:1}
+
+  th:first-child{background:#1e293b;z-index:3}
+
+  tr:hover td{background:#eef2ff}
+
+  tr:nth-child(even) td{background:#fcfdff}
+
+  td.y{font-weight:700} td.y.ok{color:var(--ok)} td.y.ng{color:var(--ng)}
+
+  td.hl{background:var(--yellow)!important}
+
+  .svg-box{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+  @media(max-width:900px){.svg-box{grid-template-columns:1fr}}
+
+  .svg-box svg{width:100%;height:auto;background:#fff}
+
+  .diag-t{font-size:12px;color:var(--muted);margin:4px 0}
+
+  .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+
+  @media(max-width:900px){.chart-grid{grid-template-columns:1fr}}
+
+  .chart-block{border:1px solid var(--border);border-radius:10px;padding:10px;background:#fff}
+
+  .chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+
+  .chart-head .diag-t{margin:0}
+
+  .dl{font-size:12px;color:#fff;background:var(--accent);border:none;border-radius:6px;padding:4px 10px;cursor:pointer}
+
+  .dl:hover{background:#1d4ed8}
+
+  .chart-block svg{width:100%;height:auto;background:#fff;display:block}
+
+  .note{font-size:12px;color:#475569;background:#f0f9ff;border:1px solid #cfe8ff;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+
+  .badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px}
+
+  .motion-canvas-container{width:100%;height:520px;background:#f0f4f8;border-radius:8px;border:1px solid var(--border);overflow:hidden;position:relative;cursor:grab}
+
+  .motion-canvas-container:active{cursor:grabbing}
+
+  #motionCanvas{width:100%;height:100%;display:block;background:#f8f9fa}
+
+  .motion-controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid var(--border);background:#f8fafc}
+
+  .motion-controls .mc-item{display:flex;align-items:center;gap:8px;flex:1;min-width:200px}
+
+  .motion-controls .mc-item label{font-size:12px;color:var(--muted);white-space:nowrap}
+
+  .motion-controls input[type=range]{flex:1;accent-color:var(--accent);cursor:pointer}
+
+  .motion-controls .btn{flex:0 0 auto;padding:6px 12px;font-size:12px}
+
+  .motion-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:8px 14px;border-top:1px solid var(--border)}
+
+  .motion-legend .sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+  <div>
+
+    <h1>🔧 电撑杆力值计算 · 电动四连杆支撑系统</h1>
+
+    <p>黄色高亮单元格为可输入设计参数 · 其余全部自动计算 · 复现 Excel 计算逻辑</p>
+
+  </div>
+
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+
+    <button type="button" class="report-btn" onclick="goBackSelect()">🔙 返回类型选择</button>
+
+    <button type="button" class="report-btn" onclick="goDataMgr()">📂 数据管理</button>
+
+    <button type="button" class="report-btn" onclick="generateReport()">📄 生成校核报告 (PDF)</button>
+
+  </div>
+
+</header>
+
+<div class="wrap">
+
+  <div class="note">⚙️ <b>操作说明</b>：黄色单元格为输入项（四连杆机构、电机、弹簧设计参数），其余力值/力矩/功率/行程由系统按公式自动计算。修改任一黄色输入后点击 <b>【重新计算】</b> 刷新完整角度迭代表与应力/电机汇总结果。</div>
+
+
+
+  <div class="grid">
+
+    <div class="card">
+
+      <h2>📋 设计参数输入 <span class="badge">黄色 = 可编辑</span></h2>
+
+      <div class="legend"><span><span class="sw"></span>输入单元格</span></div>
+
+      <div class="panel">
+
+        <div class="group">
+
+          <h3>铰链类型</h3>
+
+          <div class="mode-toggle">
+
+            <button type="button" class="mode-btn active" data-mode="4bar" onclick="setHingeMode('4bar')">四连杆铰链</button>
+
+            <button type="button" class="mode-btn" data-mode="gooseneck" onclick="setHingeMode('gooseneck')">鹅颈式铰链</button>
+
+          </div>
+
+          <input type="hidden" id="hingeType" value="4bar">
+
+          <div class="mode-hint" id="modeHint">四连杆铰链：机盖绕四连杆机构运动，瞬心随角度变化（ABCD 点位）。</div>
+
+        </div>
+
+        <div class="group">
+
+          <h3>计算范围</h3>
+
+          <div class="field"><label>最大开启角度（迭代表/曲线仅取至此角度）</label><input id="maxAngle" class="y" value="62" type="number"><span class="unit">°</span></div>
+
+          <div class="grid2">
+
+            <div class="field"><label>上坡角度（上坡曲线计算）</label><input id="sAngUp" class="y" value="20" type="number"><span class="unit">°</span></div>
+
+            <div class="field"><label>下坡角度（下坡曲线计算）</label><input id="sAngDown" class="y" value="20" type="number"><span class="unit">°</span></div>
+
+          </div>
+
+        </div>
+
+        <div class="group">
+
+          <h3>四连杆机构 / 机盖</h3>
+
+          <div id="fourbarGeom">
+
+          <div class="coord"><div class="l">活动A点</div><div class="pair"><span>X</span><input id="D9" class="y" value="306" type="number"></div><div class="pair"><span>Z</span><input id="F9" class="y" value="807" type="number"></div></div>
+
+          <div class="coord"><div class="l">固定B点</div><div class="pair"><span>X</span><input id="D10" class="y" value="363" type="number"></div><div class="pair"><span>Z</span><input id="F10" class="y" value="800" type="number"></div></div>
+
+          <div class="coord"><div class="l">C点</div><div class="pair"><span>X</span><input id="D11" class="y" value="241" type="number"></div><div class="pair"><span>Z</span><input id="F11" class="y" value="722" type="number"></div></div>
+
+          <div class="coord"><div class="l">D点</div><div class="pair"><span>X</span><input id="D12" class="y" value="129" type="number"></div><div class="pair"><span>Z</span><input id="F12" class="y" value="734" type="number"></div></div>
+
+          </div>
+
+          <div id="gooseneckGeom" style="display:none">
+
+          <div class="coord"><div class="l">瞬心点位</div><div class="pair"><span>X</span><input id="gIx" class="y" value="497" type="number"></div><div class="pair"><span>Z</span><input id="gIz" class="y" value="886" type="number"></div></div>
+
+          <div class="mode-hint">鹅颈式：机盖绕固定瞬心旋转，瞬心开启过程中不动；开启角度=瞬心—操作点连线前后夹角。下方电撑杆活动点E、重心、操作点为闭合状态坐标，随瞬心旋转。</div>
+
+          </div>
+
+          <div class="coord"><div class="l">电撑杆固定点F</div><div class="pair"><span>X</span><input id="D13" class="y" value="-107" type="number"></div><div class="pair"><span>Z</span><input id="F13" class="y" value="737" type="number"></div></div>
+
+          <div class="coord"><div class="l">电撑杆活动点E</div><div class="pair"><span>X</span><input id="D14" class="y" value="86" type="number"></div><div class="pair"><span>Z</span><input id="F14" class="y" value="803" type="number"></div></div>
+
+          <div class="coord"><div class="l">机盖重心</div><div class="pair"><span>X</span><input id="D15" class="y" value="-376" type="number"></div><div class="pair"><span>Z</span><input id="F15" class="y" value="822" type="number"></div></div>
+
+          <div class="coord"><div class="l">开启操作点</div><div class="pair"><span>X</span><input id="D30" class="y" value="-1021" type="number"></div><div class="pair"><span>Z</span><input id="F30" class="y" value="752" type="number"></div></div>
+
+          <div class="grid2">
+
+            <div class="field"><label>机盖重量</label><input id="D16" class="y" value="14.1" type="number"><span class="unit">kg</span></div>
+
+            <div class="field"><label>电撑杆数量</label><input id="D17" class="y" value="2" type="number"><span class="unit">根</span></div>
+
+            <div class="field"><label>铰链摩擦力矩</label><input id="D18" class="y" value="2" type="number"><span class="unit">Nm</span></div>
+
+            <div class="field"><label>操作铰链摩擦力矩</label><input id="D27" class="y" value="3" type="number"><span class="unit">Nm</span></div>
+
+            <div class="field"><label>最大长度差</label><input id="D44" class="y" value="30" type="number"><span class="unit">mm</span></div>
+
+          </div>
+
+        </div>
+
+        <div class="group">
+
+          <h3>电机 / 阻尼器 (电机相关计算)</h3>
+
+          <div class="grid2">
+
+            <div class="field"><label>常温温度</label><input id="mT9" class="y" value="25" type="number" oninput="onTempInput()"><span class="unit">°C</span></div>
+
+            <div class="field"><label>低温温度</label><input id="mT10" class="y" value="-20" type="number" oninput="onTempInput()"><span class="unit">°C</span></div>
+
+            <div class="field"><label>高温温度</label><input id="mT11" class="y" value="60" type="number" oninput="onTempInput()"><span class="unit">°C</span></div>
+
+            <div class="field"><label>常温摩擦系数(自动)</label><input id="mD9" value="" type="text" readonly style="background:#eef2ff;color:var(--accent);font-weight:600;border-color:#dbe3ff;cursor:default"><span class="unit"></span></div>
+
+            <div class="field"><label>低温摩擦系数(自动)</label><input id="mD10" value="" type="text" readonly style="background:#eef2ff;color:var(--accent);font-weight:600;border-color:#dbe3ff;cursor:default"><span class="unit"></span></div>
+
+            <div class="field"><label>高温摩擦系数(自动)</label><input id="mD11" value="" type="text" readonly style="background:#eef2ff;color:var(--accent);font-weight:600;border-color:#dbe3ff;cursor:default"><span class="unit"></span></div>
+
+            <div class="field"><label>齿轮箱传动比</label><select id="mD15" class="y"><option value="22" selected>22</option><option value="16">16</option><option value="18">18</option></select><span class="unit"></span></div>
+
+            <div class="field"><label>齿轮箱传动效率</label><input id="mD16" class="y" value="0.85" type="number"><span class="unit"></span></div>
+
+            <div class="field"><label>丝杆传动效率</label><input id="mD17" class="y" value="0.85" type="number"><span class="unit"></span></div>
+
+            <div class="field"><label>常温扭矩</label><input id="mD18" class="y" value="0.25" type="number"><span class="unit">Nm</span></div>
+
+            <div class="field"><label>丝杆导程</label><select id="mD31" class="y"><option value="9" selected>9</option><option value="10">10</option><option value="12">12</option><option value="22">22</option></select><span class="unit">mm</span></div>
+
+          </div>
+
+        </div>
+
+        <div class="group">
+
+          <h3>弹簧设计 (弹簧应力应变分析)</h3>
+
+          <div class="slider-row">
+
+            <div class="sr-top"><span>🔧 弹簧刚度调节</span><span class="sr-val">K = <input id="kValue" type="number" step="0.01" min="1" value="1.34" style="width:80px;padding:4px 6px;border:1px solid #dbe3ff;border-radius:6px;font-size:13px;text-align:right" oninput="onKInput()"></span></div>
+
+            <input id="kSlider" type="range" min="1.0" max="20" step="0.01" value="1.34" oninput="onKSlider(this.value)">
+
+            <div class="sr-hint">可直接输入 K 值，或拖动手柄。K 为应力修正系数，受公式约束 <b>K &gt; 1</b>。线径自动反推 → <span id="kWire">线径 d≈4.00mm</span></div>
+
+          </div>
+
+          <div class="grid2">
+
+                    <div class="slider-row" style="grid-column:1 / -1">
+
+            <div class="sr-top"><span>🧲 全开后弹簧被压缩距离</span><span class="sr-val">sF15 = <input id="sF15" type="number" step="1" min="0" max="300" value="95" style="width:80px;padding:4px 6px;border:1px solid #dbe3ff;border-radius:6px;font-size:13px;text-align:right" oninput="onCompressInput()"></span></div>
+
+            <input id="sF15Slider" type="range" min="0" max="300" step="1" value="95" oninput="onCompressSlider(this.value)">
+
+            <div class="sr-hint">可直接输入，或拖动手柄调节全开后弹簧被压缩距离（mm）。</div>
+
+          </div>
+
+          <div class="field"><label>弹簧外径</label><input id="sF20" class="y" value="31" type="number"><span class="unit">mm</span></div>
+
+          <div class="field"><label>弹簧内径</label><input id="sF21" class="y" value="6" type="number"><span class="unit">mm</span></div>
+
+          <div class="field"><label>弹簧线径</label><input id="sF22" class="y" value="4" type="number"><span class="unit">mm</span></div>
+
+          <div class="field"><label>弹簧受到最小的力（开启最大时）</label><input id="sF26" value="0" type="text" readonly style="background:#eef2ff;color:var(--accent);font-weight:600;border-color:#dbe3ff;cursor:default"><span class="unit">N</span></div>
+
+          <div class="field"><label>弹簧弹性模量</label><input id="sF33" class="y" value="79" type="number"><span class="unit">GPa</span></div>
+
+          </div>
+
+        </div>
+
+        <div class="actions">
+
+          <button class="btn" onclick="run()">重新计算</button>
+
+          <button class="btn ghost" onclick="resetAll()">恢复默认</button>
+
+          <button class="btn ghost" onclick="saveScheme()">💾 保存参数</button>
+
+          <button class="btn ghost" onclick="showSaved()">📂 已保存方案</button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+
+    <div style="display:flex;flex-direction:column;gap:18px">
+
+      <div class="card">
+
+        <h2>📊 关键结果汇总</h2>
+
+        <div class="panel"><div class="kpis" id="kpi"></div></div>
+
+      </div>
+
+      <div class="card">
+
+        <h2>🧲 电机相关计算</h2>
+
+        <div class="table-wrap"><table id="motorTable"></table></div>
+
+      </div>
+
+      <div class="card">
+
+        <h2>🌀 弹簧应力应变分析</h2>
+
+        <div class="table-wrap"><table id="springTable"></table></div>
+
+      </div>
+
+      <div class="card">
+
+        <h2>📊 操作曲线图像<span class="badge" id="curveBadge">5图</span></h2>
+
+        <div class="panel">
+
+          <div class="chart-grid">
+
+            <div class="chart-block">
+
+              <div class="chart-head"><div class="diag-t">操作力曲线（手动开启/关闭力 vs 开启角度）</div><button class="dl" onclick="downloadChart('ch-op','操作力曲线.png')">⬇ 下载</button></div>
+
+              <svg id="ch-op"></svg>
+
+            </div>
+
+            <div class="chart-block">
+
+              <div class="chart-head"><div class="diag-t">双根弹簧力矩曲线 vs 开启角度</div><button class="dl" onclick="downloadChart('ch-tq','双根弹簧力矩曲线.png')">⬇ 下载</button></div>
+
+              <svg id="ch-tq"></svg>
+
+            </div>
+
+            <div class="chart-block">
+
+              <div class="chart-head"><div class="diag-t">电撑杆力臂曲线 vs 开启角度</div><button class="dl" onclick="downloadChart('ch-arm','电撑杆力臂曲线.png')">⬇ 下载</button></div>
+
+              <svg id="ch-arm"></svg>
+
+            </div>
+
+            <div class="chart-block">
+
+              <div class="chart-head"><div class="diag-t">电撑杆输出力曲线 vs 开启角度</div><button class="dl" onclick="downloadChart('ch-out','电撑杆输出力曲线.png')">⬇ 下载</button></div>
+
+              <svg id="ch-out"></svg>
+
+            </div>
+
+            <div class="chart-block">
+
+              <div class="chart-head"><div class="diag-t">电机平坡转速和力矩曲线 vs 开启角度</div><button class="dl" onclick="downloadChart('ch-mtr','电机平坡转速和力矩曲线.png')">⬇ 下载</button></div>
+
+              <svg id="ch-mtr"></svg>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="card">
+
+        <h2>🎬 运动轨迹可视化 <span class="badge" id="motionBadge">瞬心/重心/操作点</span></h2>
+
+        <div class="motion-canvas-container" id="motionContainer">
+
+          <canvas id="motionCanvas"></canvas>
+
+        </div>
+
+        <div class="motion-controls">
+
+          <div class="mc-item"><label>打开角</label><input type="range" id="angleSlider" min="0" max="0" step="1" value="0"><span id="angleVal" style="font-size:12px;color:var(--accent);width:66px;text-align:right">0°</span></div>
+
+          <div class="mc-item"><label>缩放</label><input type="range" id="motionZoom" min="0.02" max="3" step="0.01" value="0.4"><span id="zoomPercent" style="font-size:12px;color:var(--accent);width:52px;text-align:right">100%</span></div>
+
+          <button class="btn ghost" onclick="motionZoomIn()">＋</button>
+
+          <button class="btn ghost" onclick="motionZoomOut()">－</button>
+
+          <button class="btn ghost" onclick="motionResetView()">重置视图</button>
+
+        </div>
+
+        <div class="motion-legend">
+
+          <span><span class="sw" style="background:#3498db"></span><span id="motionLegendLink">四连杆杆件</span></span>
+
+          <span><span class="sw" style="background:#e74c3c"></span>电撑杆</span>
+
+          <span><span class="sw" style="background:#9b59b6"></span>瞬心轨迹</span>
+
+          <span><span class="sw" style="background:#f39c12"></span>重心轨迹</span>
+
+          <span><span class="sw" style="background:#2ecc71"></span>操作点轨迹</span>
+
+        </div>
+
+      </div>
+
+      <div class="card">
+
+        <h2>📑 完整角度迭代计算表</h2>
+
+        <div class="table-wrap"><table id="resultTable"></table></div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<div class="overlay" id="saveOverlay">
+
+  <div class="modal">
+
+    <div class="modal-head">
+
+      <h3>📂 已保存参数方案</h3>
+
+      <button class="modal-x" onclick="hideSaved()" title="关闭">✕</button>
+
+    </div>
+
+    <div class="modal-body">
+
+      <div class="save-name">
+
+        <input id="saveNameInput" type="text" placeholder="输入方案名称后保存…" onkeydown="if(event.key==='Enter')saveScheme()">
+
+        <button class="btn" style="flex:0 0 auto;padding:8px 14px" onclick="saveScheme()">💾 保存</button>
+
+      </div>
+
+      <div class="save-list" id="saveList"></div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<footer>电撑杆力值计算 · 复现《电撑杆力值计算-PK3A.xlsx》 · 黄色输入自动计算</footer>
+
+
+
+<script>
+
+/* 角度迭代序列 (G列) */
+
+const ANGLES=[0,0.1,0.3,0.5,0.9,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62];
+
+const G=6.283/2; // 未用
+
+const PI=3.14;   // Excel 用 3.14
+
+
+
+/* ----铰链类型：4bar(四连杆) / gooseneck(鹅颈式)---- */
+
+let hingeMode='4bar';
+
+function goBackSelect(){
+
+  window.location.href='index.html';
+
+}
+
+function currentHingeMode(){
+
+  const e=document.getElementById('hingeType');
+
+  return e&&e.value==='gooseneck'?'gooseneck':'4bar';
+
+}
+
+function syncHingeModeUI(){
+
+  hingeMode=currentHingeMode();
+
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===hingeMode));
+
+  const f4=document.getElementById('fourbarGeom'), g=document.getElementById('gooseneckGeom');
+
+  if(f4)f4.style.display=(hingeMode==='4bar'?'':'none');
+
+  if(g)g.style.display=(hingeMode==='gooseneck'?'':'none');
+
+  const mh=document.getElementById('modeHint');
+
+  if(mh)mh.textContent=hingeMode==='gooseneck'
+
+    ?'鹅颈式铰链：机盖绕固定瞬心旋转，瞬心开启过程中不动；开启角度=瞬心—操作点连线前后夹角。'
+
+    :'四连杆铰链：机盖绕四连杆机构运动，瞬心随角度变化（ABCD 点位）。';
+
+  const mb=document.getElementById('motionLegendLink');
+
+  if(mb)mb.textContent=hingeMode==='gooseneck'?'瞬心—操作点连杆':'四连杆杆件';
+
+}
+
+function setHingeMode(m){
+
+  const e=document.getElementById('hingeType'); if(e)e.value=m;
+
+  syncHingeModeUI();
+
+  run();
+
+}
+
+
+
+function num(id,def){const e=document.getElementById(id);const v=parseFloat(e.value);return isNaN(v)?def:v;}
+
+/* 摩擦系数—温度关系：分段线性插值曲线（标定锚点固定）
+
+   标定点：低温(-20°C)→0.45 · 常温(25°C)→0.3 · 高温(60°C)→0.25
+
+   温度输入越界时按最近端斜率线性外推。 */
+
+const TEMP_ANCHORS=[{t:-20,mu:0.45},{t:25,mu:0.3},{t:60,mu:0.25}];
+
+function tempToFriction(t){
+
+  const a=TEMP_ANCHORS;
+
+  if(t<=a[0].t){
+
+    const k=a[1].t-a[0].t||1, slope=(a[1].mu-a[0].mu)/k;
+
+    return a[0].mu+slope*(t-a[0].t);
+
+  }
+
+  if(t>=a[2].t){
+
+    const k=a[2].t-a[1].t||1, slope=(a[2].mu-a[1].mu)/k;
+
+    return a[2].mu+slope*(t-a[2].t);
+
+  }
+
+  for(let i=1;i<a.length;i++){
+
+    if(t<=a[i].t){
+
+      const k=a[i].t-a[i-1].t||1;
+
+      return a[i-1].mu+(t-a[i-1].t)/k*(a[i].mu-a[i-1].mu);
+
+    }
+
+  }
+
+  return a[2].mu;
+
+}
+
+function onTempInput(){
+
+  const mT9=num('mT9',25), mT10=num('mT10',-20), mT11=num('mT11',60);
+
+  setFricDisplay('mD9',tempToFriction(mT9));
+
+  setFricDisplay('mD10',tempToFriction(mT10));
+
+  setFricDisplay('mD11',tempToFriction(mT11));
+
+  run();
+
+}
+
+function setFricDisplay(id,v){
+
+  const e=document.getElementById(id); if(e)e.value=v.toFixed(4);
+
+}
+
+function readInputs(){
+
+  const mT9=num('mT9',25), mT10=num('mT10',-20), mT11=num('mT11',60);
+
+  const mD9v=tempToFriction(mT9), mD10v=tempToFriction(mT10), mD11v=tempToFriction(mT11);
+
+  const d9=document.getElementById('mD9'); if(d9)d9.value=mD9v.toFixed(4);
+
+  const d10=document.getElementById('mD10'); if(d10)d10.value=mD10v.toFixed(4);
+
+  const d11=document.getElementById('mD11'); if(d11)d11.value=mD11v.toFixed(4);
+
+  return {D9:num('D9',306),F9:num('F9',807),D10:num('D10',363),F10:num('F10',800),
+
+    D11:num('D11',241),F11:num('F11',722),D12:num('D12',129),F12:num('F12',734),
+
+    D13:num('D13',-107),F13:num('F13',737),D14:num('D14',86),F14:num('F14',803),
+
+    D15:num('D15',-376),F15:num('F15',822),D16:num('D16',14.1),D17:num('D17',2),
+
+    D18:num('D18',2),D27:num('D27',3),D30:num('D30',-1021),F30:num('F30',752),
+
+    D44:num('D44',30),gIx:num('gIx',497),gIz:num('gIz',886),mD9:mD9v,mD10:mD10v,mD11:mD11v,
+
+    mT9:num('mT9',25),mT10:num('mT10',-20),mT11:num('mT11',60),
+
+    mD15:num('mD15',22),mD16:num('mD16',0.85),mD17:num('mD17',0.85),mD18:num('mD18',0.25),
+
+    mD31:num('mD31',9),sF15:num('sF15',95),sF20:num('sF20',31),
+
+    sF21:num('sF21',6),sF22:num('sF22',4),sF33:num('sF33',79)};
+
+}
+
+
+
+/* ----阻尼器摩擦扭矩—温度关系表 (来自图片) ----
+
+   列为阻尼器常温(额定)扭矩等级：+20°C 时摩擦扭矩 = 额定扭矩。
+
+   行为不同温度下的实测摩擦扭矩 (Nm)。 */
+
+const DAMPER_TORQUE_TABLE=[
+
+  {nominal:0.0, m30:0.00, p20:0.00, p80:0.00},
+
+  {nominal:0.1, m30:0.13, p20:0.10, p80:0.08},
+
+  {nominal:0.3, m30:0.38, p20:0.30, p80:0.23},
+
+  {nominal:0.45,m30:0.56, p20:0.45, p80:0.34},
+
+  {nominal:0.55,m30:0.69, p20:0.55, p80:0.41}
+
+];
+
+/* 在“阻尼器扭矩等级(nominal)”维度上线性插值某温度列(-30/20/80°C)的摩擦扭矩。
+
+   若输入扭矩等级不落在表中，则按相邻等级线性插值（“无对应阻尼力矩按规律来”）。 */
+
+function interpTorqueByNominal(nominal,col){
+
+  const t=DAMPER_TORQUE_TABLE;
+
+  if(nominal<=t[0].nominal)return t[0][col];
+
+  if(nominal>=t[t.length-1].nominal)return t[t.length-1][col];
+
+  for(let i=1;i<t.length;i++){
+
+    if(nominal<=t[i].nominal){
+
+      const span=t[i].nominal-t[i-1].nominal||1;
+
+      const k=(nominal-t[i-1].nominal)/span;
+
+      return t[i-1][col]+k*(t[i][col]-t[i-1][col]);
+
+    }
+
+  }
+
+  return t[t.length-1][col];
+
+}
+
+/* 温度→扭矩缩放因子（以 +20°C 为 1.0），在温度维度上分段线性插值/外推。 */
+
+function damperTorqueFactor(nominal,temp){
+
+  if(!nominal||nominal<=0)return 0;
+
+  const denom=interpTorqueByNominal(nominal,'p20')||1;
+
+  const fM30=interpTorqueByNominal(nominal,'m30')/denom;
+
+  const fP80=interpTorqueByNominal(nominal,'p80')/denom;
+
+  const anchors=[{t:-30,f:fM30},{t:20,f:1},{t:80,f:fP80}];
+
+  if(temp<=anchors[0].t){
+
+    const k=anchors[1].t-anchors[0].t||1, slope=(anchors[1].f-anchors[0].f)/k;
+
+    return anchors[0].f+slope*(temp-anchors[0].t);
+
+  }
+
+  if(temp>=anchors[2].t){
+
+    const k=anchors[2].t-anchors[1].t||1, slope=(anchors[2].f-anchors[1].f)/k;
+
+    return anchors[2].f+slope*(temp-anchors[2].t);
+
+  }
+
+  for(let i=1;i<anchors.length;i++){
+
+    if(temp<=anchors[i].t){
+
+      const k=anchors[i].t-anchors[i-1].t||1;
+
+      return anchors[i-1].f+(temp-anchors[i-1].t)/k*(anchors[i].f-anchors[i-1].f);
+
+    }
+
+  }
+
+  return anchors[2].f;
+
+}
+
+/* 阻尼器在指定温度下的摩擦扭矩：
+
+   常温扭矩 roomTorque 为“常温温度 roomTemp”下的扭矩；
+
+   低温/高温扭矩按表中的温度规律缩放（无对应温度/扭矩时线性插值）。 */
+
+function damperTorqueAt(roomTorque,nominal,temp,roomTemp){
+
+  if(roomTorque<=0)return 0;
+
+  return roomTorque*damperTorqueFactor(nominal,temp)/damperTorqueFactor(nominal,roomTemp);
+
+}
+
+
+
+/* ----电机相关计算 (sheet4) ---- */
+
+function calcMotor(p){
+
+  const R={D9:p.mD9,D10:p.mD10,D11:p.mD11,D15:p.mD15,D16:p.mD16,D17:p.mD17,D18:p.mD18,D31:p.mD31};
+
+  // 阻尼器扭矩：常温=输入；低温/高温按图片“温度—摩擦扭矩”表插值（无对应温度/扭矩时按规律线性插值）
+
+  R.D19=damperTorqueAt(p.mD18,p.mD18,p.mT10,p.mT9); // 低温扭矩
+
+  R.D20=damperTorqueAt(p.mD18,p.mD18,p.mT11,p.mT9); // 高温扭矩
+
+  R.D24=R.D18/1000;
+
+  R.D25=R.D24+R.D18;
+
+  R.D26=R.D24+R.D19;
+
+  R.D27=R.D24+R.D20;
+
+  R.D28=(2*3.14*R.D25)/(R.D31*R.D17)*1000;  // F=T*2π/(导程×丝杆传动效率)
+
+  R.D29=(2*3.14*R.D26)/(R.D31*R.D17)*1000;
+
+  R.D30=(2*3.14*R.D27)/(R.D31*R.D17)*1000;
+
+  return R;
+
+}
+
+
+
+/* ----单行主表计算---- */
+
+function computeRow(p,M,g,pre){
+
+  const D=p;
+
+  // 几何派生
+
+  const E23=Math.atan(Math.abs(D.F9-D.F12)/Math.abs(D.D9-D.D12));
+
+  const D23=E23*180/3.14;
+
+  const D31=Math.sqrt((D.D9-D.D10)*(D.D9-D.D10)+(D.F9-D.F10)*(D.F9-D.F10));
+
+  const D32=Math.sqrt((D.D10-D.D11)*(D.D10-D.D11)+(D.F10-D.F11)*(D.F10-D.F11));
+
+  const D33=D31*D31, D34=D32*D32;
+
+  const D35=Math.sqrt((D.D9-D.D12)*(D.D9-D.D12)+(D.F9-D.F12)*(D.F9-D.F12));
+
+  const E36=Math.atan(Math.abs((D.F10-D.F9)/(D.D10-D.D9)));
+
+  const D36=E36*180/3.14;
+
+  const E37=Math.atan(Math.abs((D.F14-D.F9)/(D.D14-D.D9)));
+
+  const D37=E37*180/3.14;
+
+  const D38=Math.sqrt((D.D14-D.D9)*(D.D14-D.D9)+(D.F14-D.F9)*(D.F14-D.F9));
+
+  const D39=Math.sqrt((D.D13-D.D14)*(D.D13-D.D14)+(D.F13-D.F14)*(D.F13-D.F14)); // 闭合长度
+
+  const D40=Math.sqrt((D.D9-D.D15)*(D.D9-D.D15)+(D.F9-D.F15)*(D.F9-D.F15));
+
+  const E41=Math.atan(Math.abs(D.F9-D.F15)/Math.abs(D.D9-D.D15));
+
+  const D42=Math.sqrt((D.D9-D.D30)*(D.D9-D.D30)+(D.F9-D.F30)*(D.F9-D.F30));
+
+  const D43=Math.atan(Math.abs((D.F9-D.F30)/(D.D9-D.D30)));
+
+  const D45=Math.sqrt((D.D11-D.D12)*(D.D11-D.D12)+(D.F11-D.F12)*(D.F11-D.F12));
+
+
+
+  // 铰链旋转角度序列：H列 = D23 + G
+
+  const H=D23+g;
+
+  const I=Math.cos(H*3.14/180)*D35;
+
+  const J=Math.sin(H*3.14/180)*D35;
+
+  const O=I+D.D12;
+
+  const P=J+D.F12;
+
+
+
+  // S 与 T (四连杆解算，行7公式)
+
+  let S=Math.sqrt((O-D.D11)*(O-D.D11)+(P-D.F11)*(P-D.F11));
+
+  // radic = 2*(D33+D34)/S² - (D33-D34)²/S⁴ - 1  (Excel 行7公式)
+
+  let radic=2*(D33+D34)/(S*S)-(D33-D34)*(D33-D34)/(S*S*S*S)-1;
+
+  let Rterm=Math.sqrt(Math.abs(radic));
+
+  const Q=(O+D.D11)/2+(D33-D34)*(D.D11-O)/2/S/S-Rterm*(D.F11-P)/2;
+
+  const R=(P+D.F11)/2+(D33-D34)*(D.F11-P)/2/S/S-(-Rterm*(D.D11-O)/2);
+
+  // T = -sqrt(...)*(D11-O)/2 (行7 T7)
+
+  const T=-Rterm*(D.D11-O)/2;
+
+
+
+  // K 铰链臂旋转角度
+
+  const K=Math.atan(Math.abs((R-P)/(Q-O)))*180/3.14;
+
+  const L=K-D36;  // 机盖打开角度
+
+
+
+  // 气弹簧活动点 U,V
+
+  const U=D.F14<D.F9 ? O-D38*Math.cos((L-D37)*3.14/180) : O-D38*Math.cos((L+D37)*3.14/180);
+
+  const V=D.F14<D.F9 ? P+D38*Math.sin((L-D37)*3.14/180) : P+D38*Math.sin((L+D37)*3.14/180);
+
+
+
+  // 电撑杆总长 W、行程 X
+
+  const W=Math.sqrt((U-D.D13)*(U-D.D13)+(V-D.F13)*(V-D.F13));
+
+  const X=W-D39;
+
+  const Y=W>2*X+180?"OK":"NG";
+
+
+
+  // 质心 AL,AM
+
+  const AL=D.F15<D.F9 ? O-D40*Math.cos(L*3.14/180-E41) : O-D40*Math.cos(L*3.14/180+E41);
+
+  const AM=D.F15<D.F9 ? P+D40*Math.sin(L*3.14/180-E41) : P+D40*Math.sin(L*3.14/180+E41);
+
+
+
+  // 操作力动点 AN,AO
+
+  const AN=D.F30<D.F9 ? O-D42*Math.cos(L*3.14/180-D43) : O-D42*Math.cos(L*3.14/180+D43);
+
+  const AO=D.F30<D.F9 ? P+D42*Math.sin(L*3.14/180-D43) : P+D42*Math.sin(L*3.14/180+D43);
+
+
+
+  // 铰链臂斜率/截距 & BC斜率/截距
+
+  const AZ=(D.F12-P)/(D.D12-O);
+
+  const BA=P-AZ*O;
+
+  const BB=(D.F11-R)/(D.D11-Q);
+
+  const BC=R-BB*Q;
+
+
+
+  // 瞬心 AP,AQ
+
+  const AP=(BC-BA)/(AZ-BB);
+
+  const AQ=AZ*AP+BA;
+
+
+
+  // 电撑杆力臂 M (用 levM 避免遮蔽参数 M)
+
+  const levM=Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13))/(Math.sqrt((U-D.D13)*(U-D.D13)+(V-D.F13)*(V-D.F13)));
+
+
+
+  // 重力矩 BG
+
+  const BG=D.D16*10*Math.abs(AL-AP)/1000;
+
+
+
+  // 弹簧 (sheet5) -行程依赖
+
+  // Z = F14(弹簧行程) - X + F15(压缩距离)
+
+  // F14 = sF13 - F12(闭合长度=D39)
+
+  const sprF14=D.sF13-D39;
+
+  const Z=sprF14-X+D.sF15;
+
+  // 弹簧刚度 K = sheet5!F23 = (4*F24-1)/(4*F24-4)+0.615/F24, F24=F19/F22=(F20+F21)/2/F22
+
+  const sprF19=(D.sF20+D.sF21)/2;
+
+  const sprF24=sprF19/D.sF22;
+
+  const sprK=(4*sprF24-1)/(4*sprF24-4)+0.615/sprF24;
+
+  const springForce=sprK*Z; // 单根弹力 AA = D62*Z
+
+  const AB=springForce*levM/1000*D.D17; // 双根弹簧力矩 = AA*M/1000*2
+
+  const AC=M.D28*D.D17*levM/1000;       // 双根常温阻尼力矩 = D28*2*M/1000
+
+  const AH=(BG+M.D28*D.D17*levM/1000-AB)/2+D.D18;
+
+  const AI=(-BG+AB+M.D28*D.D17*levM/1000)/2+D.D18;
+
+  const AJ=AH/levM*1000;
+
+  const AK=AI/levM*1000;
+
+  // 电机扭矩 AF,AG
+
+  const AF=AJ*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
+
+  const AG=AK*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
+
+  // 电机转速 AD
+
+  const AD=-17357*AF/1000+6075;
+
+  // 操作力力臂 AR
+
+  const AR=Math.abs(AN-AP);
+
+  // 手动力 AT~AY
+
+  const AT=(AB-BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AU=(-AB+BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AV=(AB-BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AW=(-AB+BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AX=(AB-BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AY=(-AB+BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+
+
+  const BI=Math.abs(AL-AP);            // 重力臂
+
+  const AS=springForce+AJ-M.D28;       // 电撑杆平坡常温输出力
+
+  return {g,H,I,J,K,L,M:levM,levM,N:Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13)),
+
+    O,P,Q,R,S,T,U,V,W,X,Y,Z,AA:springForce,AB,AC,AD,AF,AG,AH,AI,AJ,AK,AL,AM,AN,AO,AP,AQ,
+
+    AR,AT,AU,AV,AW,AX,AY,AZ,BA,BB,BC,BG,BI,AS,closed:D39,springK:sprK,springForceMax:sprK*Z};
+
+}
+
+
+
+/* ----鹅颈式铰链单行主表计算----
+
+   机盖绕固定瞬心(gIx,gIz)旋转，开启角度 g = 瞬心—操作点连线前后夹角。
+
+   电撑杆活动点E、机盖重心、操作点均取闭合状态坐标，随瞬心旋转。 */
+
+function computeRowGooseneck(p,M,g){
+
+  const D=p;
+
+  const iX=D.gIx, iZ=D.gIz;
+
+  const a=-g*3.14/180, cosA=Math.cos(a), sinA=Math.sin(a);
+
+  function rot(px,pz){
+
+    const dx=px-iX, dz=pz-iZ;
+
+    return {x:iX+dx*cosA-dz*sinA, z:iZ+dx*sinA+dz*cosA};
+
+  }
+
+  const L=g; // 开启角度
+
+  const AP=iX, AQ=iZ; // 固定瞬心
+
+  const E0=rot(D.D14,D.F14); const U=E0.x, V=E0.z;   // 电撑杆活动点
+
+  const Gr=rot(D.D15,D.F15); const AL=Gr.x, AM=Gr.z; // 机盖重心
+
+  const Op=rot(D.D30,D.F30); const AN=Op.x, AO=Op.z; // 开启操作点
+
+
+
+  const closed=Math.sqrt((D.D14-D.D13)*(D.D14-D.D13)+(D.F14-D.F13)*(D.F14-D.F13));
+
+  const W=Math.sqrt((U-D.D13)*(U-D.D13)+(V-D.F13)*(V-D.F13)); // 电撑杆总长
+
+  const X=W-closed;                                          // 行程
+
+  const Y=W>2*X+180?"OK":"NG";
+
+
+
+  // 电撑杆力臂 M = 瞬心到电撑杆作用线的垂距
+
+  const levM=Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13))/W;
+
+
+
+  // 重力矩 BG（绕瞬心）
+
+  const BG=D.D16*10*Math.abs(AL-AP)/1000;
+
+
+
+  // 弹簧 (与四连杆一致)
+
+  const sprF14=D.sF13-closed;
+
+  const Z=sprF14-X+D.sF15;
+
+  const sprF19=(D.sF20+D.sF21)/2;
+
+  const sprF24=sprF19/D.sF22;
+
+  const sprK=(4*sprF24-1)/(4*sprF24-4)+0.615/sprF24;
+
+  const springForce=sprK*Z;                 // 单根弹力
+
+  const AB=springForce*levM/1000*D.D17;     // 双根弹簧力矩
+
+  const AC=M.D28*D.D17*levM/1000;           // 双根常温阻尼力矩
+
+  const AH=(BG+M.D28*D.D17*levM/1000-AB)/2+D.D18;
+
+  const AI=(-BG+AB+M.D28*D.D17*levM/1000)/2+D.D18;
+
+  const AJ=AH/levM*1000;
+
+  const AK=AI/levM*1000;
+
+  const AF=AJ*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
+
+  const AG=AK*M.D31/1000/2/3.14/M.D15/M.D16/M.D17*1000;
+
+  const AD=-17357*AF/1000+6075;
+
+  const AR=Math.abs(AN-AP);                 // 操作力力臂
+
+  const AT=(AB-BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AU=(-AB+BG+M.D28*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AV=(AB-BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AW=(-AB+BG+M.D29*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AX=(AB-BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const AY=(-AB+BG+M.D30*D.D17*levM/1000+D.D18*2)/AR*1000;
+
+  const BI=Math.abs(AL-AP);
+
+  const AS=springForce+AJ-M.D28;
+
+  return {g,L,M:levM,levM,N:Math.abs((AP-D.D13)*(D.F13-V)+(AQ-D.F13)*(U-D.D13)),
+
+    O:AL,P:AM,Q:AL,R:AM,U,V,W,X,Y,Z,AA:springForce,AB,AC,AD,AF,AG,AH,AI,AJ,AK,AL,AM,AN,AO,AP,AQ,
+
+    AR,AT,AU,AV,AW,AX,AY,BG,BI,AS,closed,springK:sprK,springForceMax:sprK*Z};
+
+}
+
+
+
+/* ----上坡/下坡 (sheet2/3) 计算---- */
+
+function addSlope(p,M,rows){
+
+  const angU=num('sAngUp',20), angD=num('sAngDown',20), PI2=3.14;
+
+  // 绕原点旋转 angU° 后的 X 坐标 (上坡)
+
+  function rotX(x,z){
+
+    const a=Math.atan(Math.abs(z/(x+2000)))*180/PI2;
+
+    const L=Math.sqrt((x+2000)*(x+2000)+z*z);
+
+    return x-(Math.abs(x+2000)-L*Math.cos((a+angU)*PI2/180));
+
+  }
+
+  // 下坡反射轴 $D$9 = 固定点绕原点旋转 angD° 后 X
+
+  const a0=Math.atan(Math.abs(p.F13/(p.D13+2000)))*180/PI2;
+
+  const L0=Math.sqrt((p.D13+2000)*(p.D13+2000)+p.F13*p.F13);
+
+  const D9=p.D13-(Math.abs(p.D13+2000)-L0*Math.cos((a0+angD)*PI2/180));
+
+  rows.forEach(r=>{
+
+    const Cu=rotX(r.AL,r.AM), Iu=rotX(r.AP,r.AQ), Opu=rotX(r.AN,r.AO);
+
+    const APu=p.D16*10*Math.abs(Cu-Iu)/1000;   // 上坡重力矩
+
+    const AUu=Math.abs(Opu-Iu);                // 上坡操作力力臂
+
+    r.sAPu=APu;
+
+    r.sBDu=(r.AB-APu+M.D28*2*r.levM/1000+p.D18)/AUu*1000; // 上坡手动关闭力
+
+    r.sBEu=(-r.AB+APu+M.D28*2*r.levM/1000+p.D18)/AUu*1000;// 上坡手动开启力
+
+    const Cd=2*D9-Cu, Id=2*D9-Iu, Opd=2*D9-Opu;
+
+    const APd=p.D16*10*Math.abs(Cd-Id)/1000;   // 下坡重力矩
+
+    const AUd=Math.abs(Opd-Id);                // 下坡操作力力臂
+
+    r.sAPd=APd;
+
+    r.sBDd=(r.AB-APd+M.D28*2*r.levM/1000+p.D18)/AUd*1000; // 下坡手动关闭力
+
+    r.sBEd=(-r.AB+APd+M.D28*2*r.levM/1000+p.D18)/AUd*1000;// 下坡手动开启力
+
+  });
+
+}
+
+
+
+/* ----弹簧表---- */
+
+function calcSpringAll(p,M,rows){
+
+  const closed=rows[0].closed;
+
+  const F12=closed;
+
+  const F13=p.sF13;
+
+  const F14=F13-F12;
+
+  const F15=p.sF15;
+
+  const F16=F12-F14;
+
+  const F19=(p.sF20+p.sF21)/2;
+
+  const F24=F19/p.sF22;
+
+  const F23=(4*F24-1)/(4*F24-4)+0.615/F24;
+
+  // 弹簧最大力 = 最大AA（行程最小、压缩最大处）
+
+  let F25=0; rows.forEach(r=>{if(r.springForceMax>F25)F25=r.springForceMax;});
+
+  // 弹簧受到最小的力 = 开启最大时刻（行程最大、压缩最小处）的弹簧力 = 最后一行 AA
+
+  const F26=rows.length?rows[rows.length-1].springForceMax:0;
+
+  const F17=F23*8*F25*F19/3.14/Math.pow(p.sF22,3);
+
+  const F18=F23*8*F26*F19/3.14/Math.pow(p.sF22,3);
+
+  const F27=(F17+F18)*0.5;
+
+  const F28=(F17-F18)/2;
+
+  const F31=(p.sF33*Math.pow(p.sF22,4))/(8*Math.pow(F19,3)*F23)+1.5;
+
+  const F32=p.sF22*F31*1.03;
+
+  const OK=F13>2*F14+235?"OK":"NG，增加初始长度";
+
+  return {F12,F13,F14,F15,F16,F19,F23,F24,F25,F26,F17,F18,F27,F28,F31,F32,OK,F33:p.sF33};
+
+}
+
+
+
+/* ----弹簧刚度滑块---- */
+
+function springKFromParams(){
+
+  const F20=num('sF20',31),F21=num('sF21',6),F22=num('sF22',4);
+
+  const F19=(F20+F21)/2;
+
+  if(F22<=0||F19<=0)return NaN;
+
+  const F24=F19/F22;
+
+  return (4*F24-1)/(4*F24-4)+0.615/F24;
+
+}
+
+function wireFromK(K,F19){
+
+  let lo=0.05,hi=F19*0.999;
+
+  for(let i=0;i<80;i++){
+
+    const mid=(lo+hi)/2,F24=F19/mid;
+
+    const k=(4*F24-1)/(4*F24-4)+0.615/F24;
+
+    if(k<K)lo=mid;else hi=mid;
+
+  }
+
+  return (lo+hi)/2;
+
+}
+
+function onKSlider(v){
+
+  const F19=(num('sF20',31)+num('sF21',6))/2;
+
+  const K=parseFloat(v);
+
+  if(isNaN(K)||F19<=0)return;
+
+  const wire=wireFromK(K,F19);
+
+  document.getElementById('sF22').value=wire.toFixed(2);
+
+  document.getElementById('kWire').textContent='线径 d≈'+wire.toFixed(2)+'mm';
+
+  const kv=document.getElementById('kValue'); if(kv)kv.value=K.toFixed(2);
+
+  run();
+
+}
+
+function onKInput(){
+
+  const F19=(num('sF20',31)+num('sF21',6))/2;
+
+  const K=parseFloat(document.getElementById('kValue').value);
+
+  if(isNaN(K)||K<=1||F19<=0)return;   // 不覆盖正在输入的内容；K 须 > 1
+
+  const wire=wireFromK(K,F19);
+
+  document.getElementById('sF22').value=wire.toFixed(2);
+
+  document.getElementById('kWire').textContent='线径 d≈'+wire.toFixed(2)+'mm';
+
+  run();
+
+}
+
+function syncSliderFromParams(){
+
+  const K=springKFromParams();
+
+  const s=document.getElementById('kSlider'),kv=document.getElementById('kValue'),kw=document.getElementById('kWire'),w=document.getElementById('sF22');
+
+  if(isNaN(K)){if(kv)kv.value='';return;}
+
+  if(kv&&document.activeElement!==kv)kv.value=K.toFixed(2);   // 用户正在输入时不覆盖
+
+  if(s){const lo=parseFloat(s.min),hi=parseFloat(s.max);s.value=Math.min(Math.max(K,lo),hi).toFixed(2);}
+
+  if(kw&&w)kw.textContent='线径 d≈'+w.value+'mm';
+
+}
+
+/* ----全开后弹簧被压缩距离滑杆 (sF15)---- */
+
+function onCompressSlider(v){
+
+  const e=document.getElementById('sF15'); if(e)e.value=v;
+
+  run();
+
+}
+
+function onCompressInput(){
+
+  const s=document.getElementById('sF15Slider'), e=document.getElementById('sF15');
+
+  if(s&&e){const v=parseFloat(e.value); if(!isNaN(v))s.value=Math.min(Math.max(v,parseFloat(s.min)),parseFloat(s.max));}
+
+  run();
+
+}
+
+function syncCompressSlider(){
+
+  const s=document.getElementById('sF15Slider'), e=document.getElementById('sF15');
+
+  if(s&&e){const v=parseFloat(e.value); if(!isNaN(v))s.value=Math.min(Math.max(v,parseFloat(s.min)),parseFloat(s.max));}
+
+}
+
+
+
+/* ----渲染---- */
+
+function fmt(v,d){if(v==null||isNaN(v))return"-";d=d==null?2:d;return Number(v).toFixed(d);}
+
+function renderMotor(M){
+
+  const rows=[
+
+    ["阻尼器常温摩擦系数",M.D9,""],["阻尼器低温摩擦系数",M.D10,""],["阻尼器高温摩擦系数",M.D11,""],
+
+    ["齿轮箱传动比",M.D15,""],["齿轮箱传动效率",M.D16,""],["丝杆传动效率",M.D17,""],
+
+    ["阻尼器常温扭矩",M.D18,"Nm"],["阻尼器低温扭矩",M.D19,"Nm"],["阻尼器高温扭矩",M.D20,"Nm"],
+
+    ["电机转子摩擦力矩",M.D24,"Nm"],["常温系统总摩擦力矩",M.D25,"Nm"],
+
+    ["低温系统总摩擦力矩",M.D26,"Nm"],["高温系统总摩擦力矩",M.D27,"Nm"],
+
+    ["常温单个系统摩擦力",M.D28,"N"],["低温单系统摩擦力",M.D29,"N"],["高温单系统摩擦力",M.D30,"N"],
+
+    ["丝杆导程",M.D31,"mm"]];
+
+  let h="<tr><th>参数</th><th>数值</th><th>单位</th></tr>";
+
+  rows.forEach(r=>h+="<tr><td style='text-align:left'>"+r[0]+"</td><td>"+fmt(r[1])+"</td><td>"+r[2]+"</td></tr>");
+
+  document.getElementById('motorTable').innerHTML=h;
+
+}
+
+function renderSpring(S){
+
+  const rows=[
+
+    ["电撑杆全关长度",S.F12,"mm"],["电撑杆总长",S.F13,"mm"],["电撑杆行程",S.F14,"mm"],
+
+    ["全开后弹簧被压缩距离",S.F15,"mm"],["电撑杆固定行程",S.F16,"mm"],
+
+    ["最大剪切应力",S.F17,"M.pa"],["最小剪切应力",S.F18,"M.pa"],
+
+    ["弹簧中径",S.F19,"mm"],["弹簧指数",S.F24,""],["刚度系数 K",S.F23,""],
+
+    ["弹簧受到最大的力",S.F25,"N"],["弹簧受到最小的力（开启最大时）",S.F26,"N"],
+
+    ["平均应力",S.F27,"M.pa"],["应力幅",S.F28,"M.pa"],
+
+    ["弹簧圈数",S.F31,""],["弹簧最低长度",S.F32,"mm"],["弹簧弹性模量",S.F33,"GPa"]];
+
+  let h="<tr><th>参数</th><th>数值</th><th>单位</th></tr>";
+
+  rows.forEach(r=>h+="<tr><td style='text-align:left'>"+r[0]+"</td><td>"+fmt(r[1])+"</td><td>"+r[2]+"</td></tr>");
+
+  document.getElementById('springTable').innerHTML=h;
+
+}
+
+function renderKPI(rows,M,S){
+
+  let minAT=1e9,maxAU=-1e9,maxAF=-1e9,allNG=0;
+
+  rows.forEach(r=>{if(r.AT<minAT)minAT=r.AT;if(r.AU>maxAU)maxAU=r.AU;if(Math.abs(r.AF)>maxAF)maxAF=Math.abs(r.AF);if(r.Y==="NG")allNG++;});
+
+  const last=rows[rows.length-1];
+
+  const maxAngle=last?last.g:0;
+
+  const strokeMargin=S.F13-2*S.F14-185;
+
+  const kpis=[
+
+    {k:"开启最大角度",v:fmt(maxAngle,1),sub:"° 机盖打开角"},
+
+    {k:"行程余量",v:fmt(strokeMargin,1),sub:"mm (总长-2×行程-185)",cls:strokeMargin>=0?"ok":(strokeMargin<0?"ng":"")},
+
+    {k:"开启电机扭矩(最大)",v:fmt(maxAF),sub:"mm·N"},
+
+    {k:"手动关闭力常温(min)",v:fmt(minAT),sub:"N"},
+
+    {k:"手动开启力常温(max)",v:fmt(maxAU),sub:"N"},
+
+    {k:"常温系统摩擦力",v:fmt(M.D28),sub:"N"},
+
+    {k:"最大剪切应力",v:fmt(S.F17),sub:"M.pa"},
+
+    {k:"行程NG数量",v:String(allNG)+"/"+rows.length,sub:"角度行数"}
+
+  ];
+
+  document.getElementById('kpi').innerHTML=kpis.map(k=>{
+
+    const cls=k.cls!=null?k.cls:(k.k.indexOf('NG')>0?(allNG>0?'ng':'ok'):'');
+
+    return "<div class='kpi'><div class='k'>"+k.k+"</div><div class='v "+cls+"'>"+k.v+"</div><div class='sub'>"+k.sub+"</div></div>";
+
+  }).join("");
+
+}
+
+
+
+/* ----主表渲染---- */
+
+function renderTable(rows){
+
+  const gs=hingeMode==='gooseneck';
+
+  const heads=gs?
+
+    ["角度°","瞬心X","瞬心Z","力臂M","总长W","行程X","判断","压缩Z","弹簧力","弹簧力矩","阻尼力矩","电机转速","开扭矩","关扭矩","开推力","关推力","质心X","质心Z","操作点X","操作点Z","力臂AR","重力矩","手关常温","手开常温","手关低温","手开低温","手关高温","手开高温"]
+
+  : ["角度°","铰链AD°","A点X","A点Z","B点X","B点Z","力臂M","总长W","行程X","判断","压缩Z","弹簧力","弹簧力矩","阻尼力矩","电机转速","开扭矩","关扭矩","开推力","关推力","质心X","质心Z","操作点X","操作点Z","瞬心X","瞬心Z","力臂AR","重力矩","手关常温","手开常温","手关低温","手开低温","手关高温","手开高温"];
+
+  let h="<tr>"+heads.map(x=>"<th>"+x+"</th>").join("")+"</tr>";
+
+  rows.forEach(r=>{
+
+    if(gs){
+
+      h+="<tr><td>"+fmt(r.g,1)+"</td><td>"+fmt(r.AP,1)+"</td><td>"+fmt(r.AQ,1)+"</td><td>"+fmt(r.levM)+"</td><td>"+fmt(r.W)+"</td><td>"+fmt(r.X)+"</td><td class='y "+(r.Y==="OK"?"ok":"ng")+"'>"+r.Y+"</td><td>"+fmt(r.Z)+"</td><td>"+fmt(r.AA)+"</td><td>"+fmt(r.AB)+"</td><td>"+fmt(r.AC)+"</td><td>"+fmt(r.AD)+"</td><td>"+fmt(r.AF)+"</td><td>"+fmt(r.AG)+"</td><td>"+fmt(r.AJ)+"</td><td>"+fmt(r.AK)+"</td><td>"+fmt(r.AL,1)+"</td><td>"+fmt(r.AM,1)+"</td><td>"+fmt(r.AN,1)+"</td><td>"+fmt(r.AO,1)+"</td><td>"+fmt(r.AR)+"</td><td>"+fmt(r.BG)+"</td><td>"+fmt(r.AT)+"</td><td>"+fmt(r.AU)+"</td><td>"+fmt(r.AV)+"</td><td>"+fmt(r.AW)+"</td><td>"+fmt(r.AX)+"</td><td>"+fmt(r.AY)+"</td></tr>";
+
+    }else{
+
+      h+="<tr><td>"+fmt(r.g,1)+"</td><td>"+fmt(r.H)+"</td><td>"+fmt(r.O,1)+"</td><td>"+fmt(r.P,1)+"</td><td>"+fmt(r.Q,1)+"</td><td>"+fmt(r.R,1)+"</td><td>"+fmt(r.levM)+"</td><td>"+fmt(r.W)+"</td><td>"+fmt(r.X)+"</td><td class='y "+(r.Y==="OK"?"ok":"ng")+"'>"+r.Y+"</td><td>"+fmt(r.Z)+"</td><td>"+fmt(r.AA)+"</td><td>"+fmt(r.AB)+"</td><td>"+fmt(r.AC)+"</td><td>"+fmt(r.AD)+"</td><td>"+fmt(r.AF)+"</td><td>"+fmt(r.AG)+"</td><td>"+fmt(r.AJ)+"</td><td>"+fmt(r.AK)+"</td><td>"+fmt(r.AL,1)+"</td><td>"+fmt(r.AM,1)+"</td><td>"+fmt(r.AN,1)+"</td><td>"+fmt(r.AO,1)+"</td><td>"+fmt(r.AP,1)+"</td><td>"+fmt(r.AQ,1)+"</td><td>"+fmt(r.AR)+"</td><td>"+fmt(r.BG)+"</td><td>"+fmt(r.AT)+"</td><td>"+fmt(r.AU)+"</td><td>"+fmt(r.AV)+"</td><td>"+fmt(r.AW)+"</td><td>"+fmt(r.AX)+"</td><td>"+fmt(r.AY)+"</td></tr>";
+
+    }
+
+  });
+
+  document.getElementById('resultTable').innerHTML=h;
+
+}
+
+
+
+/* ----通用曲线渲染---- */
+
+const CHARTS=[
+
+  {id:'ch-op',ylab:'操作力 (N)',series:[
+
+    {name:'手动关闭力常温',key:'AT',color:'#2563eb'},
+
+    {name:'手动开启力常温',key:'AU',color:'#16a34a'},
+
+    {name:'手动关闭力低温',key:'AV',color:'#7c3aed'},
+
+    {name:'手动开启力低温',key:'AW',color:'#06b6d4'},
+
+    {name:'手动关闭力高温',key:'AX',color:'#dc2626'},
+
+    {name:'手动开启力高温',key:'AY',color:'#f59e0b'},
+
+    {name:'上坡手动关闭力',key:'sBDu',color:'#f472b6'},
+
+    {name:'上坡手动开启力',key:'sBEu',color:'#a16207'},
+
+    {name:'下坡手动关闭力',key:'sBDd',color:'#0d9488'},
+
+    {name:'下坡手动开启力',key:'sBEd',color:'#4b5563'}]},
+
+  {id:'ch-tq',ylab:'力矩 (N·m)',series:[
+
+    {name:'双根弹簧力矩',key:'AB',color:'#2563eb'},
+
+    {name:'重力矩',key:'BG',color:'#dc2626'},
+
+    {name:'双根常温阻尼力矩',key:'AC',color:'#16a34a'},
+
+    {name:'上坡重力矩',key:'sAPu',color:'#f472b6'},
+
+    {name:'下坡重力矩',key:'sAPd',color:'#0d9488'}]},
+
+  {id:'ch-arm',ylab:'力臂 (mm)',series:[
+
+    {name:'电撑杆力臂 M',key:'M',color:'#2563eb'},
+
+    {name:'重力臂 BI',key:'BI',color:'#dc2626'}]},
+
+  {id:'ch-out',ylab:'输出力 (N)',series:[
+
+    {name:'电撑杆平坡常温输出力',key:'AS',color:'#2563eb'},
+
+    {name:'弹簧力',key:'AA',color:'#dc2626'},
+
+    {name:'电机开启推力',key:'AJ',color:'#7c3aed'},
+
+    {name:'电机关闭推力',key:'AK',color:'#f59e0b'}]},
+
+  {id:'ch-mtr',ylab:'力矩 (mm·N)',rlab:'转速 (rpm)',series:[
+
+    {name:'电机开启扭矩',key:'AF',color:'#2563eb'},
+
+    {name:'电机关闭扭矩',key:'AG',color:'#dc2626'},
+
+    {name:'电机转速',key:'AD',color:'#16a34a',axis:'r'}]}
+
+];
+
+
+
+/* 曲线可见性：点击图例项切换显示/隐藏（默认全部显示） */
+
+const chartVisibility={};
+
+CHARTS.forEach(c=>{chartVisibility[c.id]={};c.series.forEach(s=>chartVisibility[c.id][s.key]=true);});
+
+let lastForwardRows=[];
+
+function toggleSeries(chartId,key){
+
+  const vis=chartVisibility[chartId]; if(!vis)return;
+
+  vis[key]=!vis[key];
+
+  if(lastForwardRows.length){
+
+    const cfg=CHARTS.find(c=>c.id===chartId);
+
+    if(cfg)renderChart(lastForwardRows,cfg);
+
+  }
+
+}
+
+
+
+function renderChart(rows,cfg){
+
+  const svg=document.getElementById(cfg.id);
+
+  if(!svg)return;
+
+  const W=760,H=480;
+
+  const hasRight=cfg.series.some(s=>s.axis==='r');
+
+  const ml=70,mr=hasRight?66:20,mt=58,mb=48;
+
+  const cw=W-ml-mr, ch=H-mt-mb;
+
+  const xs=rows.map(r=>r.L);
+
+  let xmin=Math.min.apply(null,xs), xmax=Math.max.apply(null,xs);
+
+  let ymin=Infinity, ymax=-Infinity, rmin=Infinity, rmax=-Infinity;
+
+  rows.forEach(r=>cfg.series.forEach(s=>{
+
+    if(!chartVisibility[cfg.id][s.key])return;
+
+    const v=r[s.key];
+
+    if(s.axis==='r'){if(v<rmin)rmin=v;if(v>rmax)rmax=v;}
+
+    else{if(v<ymin)ymin=v;if(v>ymax)ymax=v;}
+
+  }));
+
+  if(!isFinite(rmin)){rmin=0;rmax=1;}
+
+  const xr=xmax-xmin||1; xmin=xmin-xr*0.03; xmax=xmax+xr*0.03;
+
+  const yr=ymax-ymin||1; ymin=ymin-yr*0.08; ymax=ymax+yr*0.08;
+
+  const rr=rmax-rmin||1; rmin=rmin-rr*0.08; rmax=rmax+rr*0.08;
+
+  const px=x=>ml+(x-xmin)/(xmax-xmin)*cw;
+
+  const py=y=>mt+(ymax-y)/(ymax-ymin)*ch;
+
+  const rpy=y=>mt+(rmax-y)/(rmax-rmin)*ch;
+
+  let out="<g font-family='Microsoft YaHei,Arial,sans-serif'>";
+
+  // 网格线 + Y 刻度
+
+  const ytick=6;
+
+  for(let i=0;i<=ytick;i++){
+
+    const v=ymin+(ymax-ymin)*i/ytick, y=py(v);
+
+    out+='<line x1="'+ml+'" y1="'+y+'" x2="'+ml+cw+'" y2="'+y+'" stroke="#eef0f4" stroke-width="1"/>';
+
+    out+='<text x="'+(ml-7)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="#8a94a6">'+v.toFixed(v.toFixed(0)==v?'0':1)+'</text>';
+
+    if(hasRight){
+
+      const rv=rmin+(rmax-rmin)*i/ytick;
+
+      out+='<text x="'+(ml+cw+7)+'" y="'+(y+4)+'" text-anchor="start" font-size="11" fill="#8a94a6">'+rv.toFixed(rv.toFixed(0)==rv?'0':1)+'</text>';
+
+    }
+
+  }
+
+  // X 刻度
+
+  const xtick=8;
+
+  for(let i=0;i<=xtick;i++){
+
+    const v=xmin+(xmax-xmin)*i/xtick, x=px(v);
+
+    out+='<line x1="'+x+'" y1="'+mt+'" x2="'+x+'" y2="'+mt+ch+'" stroke="#eef0f4" stroke-width="1"/>';
+
+    out+='<text x="'+x+'" y="'+(mt+ch+17)+'" text-anchor="middle" font-size="11" fill="#8a94a6">'+v.toFixed(0)+'°</text>';
+
+  }
+
+  // 坐标轴（实线）
+
+  out+='<line x1="'+ml+'" y1="'+mt+'" x2="'+ml+'" y2="'+mt+ch+'" stroke="#64748b" stroke-width="1.5"/>';
+
+  out+='<line x1="'+ml+'" y1="'+mt+ch+'" x2="'+ml+cw+'" y2="'+mt+ch+'" stroke="#64748b" stroke-width="1.5"/>';
+
+  if(hasRight){
+
+    out+='<line x1="'+(ml+cw)+'" y1="'+mt+'" x2="'+(ml+cw)+'" y2="'+mt+ch+'" stroke="#64748b" stroke-width="1.5"/>';
+
+    out+='<text x="'+(ml+cw+14)+'" y="'+(mt+ch/2)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937" transform="rotate(90 '+(ml+cw+14)+' '+(mt+ch/2)+')">'+cfg.rlab+'</text>';
+
+  }
+
+  // 0刻度线（若在范围内）加粗强调
+
+  if(ymin<=0&&ymax>=0){
+
+    out+='<line x1="'+ml+'" y1="'+py(0)+'" x2="'+ml+cw+'" y2="'+py(0)+'" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="6 4"/>';
+
+    out+='<text x="'+(ml-7)+'" y="'+(py(0)-4)+'" text-anchor="end" font-size="11" fill="#475569" font-weight="600">0</text>';
+
+  }
+
+  // 轴标题
+
+  out+='<text x="'+(ml+cw/2)+'" y="'+(H-12)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">开启角度 (°)</text>';
+
+  out+='<text x="14" y="'+(mt+ch/2)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937" transform="rotate(-90 14 '+(mt+ch/2)+')">'+cfg.ylab+'</text>';
+
+  // 曲线（仅绘制可见系列）
+
+  cfg.series.forEach(s=>{
+
+    if(!chartVisibility[cfg.id][s.key])return;
+
+    const Y=s.axis==='r'?rpy:py;
+
+    const pts=rows.map(r=>px(r.L).toFixed(1)+','+Y(r[s.key]).toFixed(1)).join(' ');
+
+    out+='<polyline points="'+pts+'" fill="none" stroke="'+s.color+'" stroke-width="2.6" stroke-linejoin="round"/>';
+
+  });
+
+  // 图例（点击可显示/隐藏曲线，置于顶部，可换行）
+
+  let lx=ml, ly=16;
+
+  cfg.series.forEach(s=>{
+
+    const vis=chartVisibility[cfg.id][s.key];
+
+    const tw=12*s.name.length+8;
+
+    if(lx+tw+34>ml+cw){lx=ml;ly+=20;}
+
+    out+='<rect x="'+lx+'" y="'+(ly-11)+'" width="'+(tw+34)+'" height="18" fill="transparent" style="cursor:pointer" onclick="toggleSeries(\''+cfg.id+'\',\''+s.key+'\')"/>';
+
+    if(vis){
+
+      out+='<line x1="'+lx+'" y1="'+ly+'" x2="'+(lx+18)+'" y2="'+ly+'" stroke="'+s.color+'" stroke-width="2.6"/>';
+
+      out+='<text x="'+(lx+22)+'" y="'+(ly+4)+'" font-size="11.5" fill="#1f2937" text-anchor="start">'+s.name+'</text>';
+
+    }else{
+
+      out+='<line x1="'+lx+'" y1="'+ly+'" x2="'+(lx+18)+'" y2="'+ly+'" stroke="#cbd5e1" stroke-width="2.6" stroke-dasharray="4 3"/>';
+
+      out+='<text x="'+(lx+22)+'" y="'+(ly+4)+'" font-size="11.5" fill="#b0b8c4" text-anchor="start">'+s.name+'</text>';
+
+    }
+
+    lx+=tw+34;
+
+  });
+
+  out+="</g>";
+
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+
+  svg.innerHTML=out;
+
+}
+
+function drawAll(rows){
+
+  // 只保留开启角度的上升段（到全局最大角度为止），消除折返“分支”。
+
+  // 取 L 的全局峰值，而非首个小幅回落，避免在开头密集采样点被提前截断。
+
+  let peak=0;
+
+  for(let i=1;i<rows.length;i++){
+
+    if(rows[i].L>rows[peak].L)peak=i;
+
+  }
+
+  const fwd=rows.slice(0,peak+1);
+
+  lastForwardRows=fwd;
+
+  CHARTS.forEach(c=>renderChart(fwd,c));
+
+  const cb=document.getElementById('curveBadge');
+
+  if(cb)cb.textContent=fwd.length+" 点×"+CHARTS.length+"图";
+
+}
+
+/* ----下载为 PNG---- */
+
+function downloadChart(id,name){
+
+  const svg=document.getElementById(id);
+
+  if(!svg)return;
+
+  const xml=new XMLSerializer().serializeToString(svg);
+
+  const svg64='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+
+  const img=new Image();
+
+  img.onload=function(){
+
+    const vb=svg.viewBox.baseVal;
+
+    const c=document.createElement('canvas');
+
+    c.width=vb&&vb.width?vb.width:760; c.height=vb&&vb.height?vb.height:480;
+
+    const ctx=c.getContext('2d');
+
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
+
+    ctx.drawImage(img,0,0,c.width,c.height);
+
+    const a=document.createElement('a');
+
+    a.download=name; a.href=c.toDataURL('image/png');
+
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+
+  };
+
+  img.src=svg64;
+
+}
+
+
+
+/* ----校核报告 (PDF)---- */
+
+/* 将 SVG 图表渲染为 PNG data URL（PNG 在报告窗口与打印/PDF 中渲染最可靠） */
+
+function svgToPNGDataURL(svg){
+
+  return new Promise(function(resolve){
+
+    if(!svg){resolve('');return;}
+
+    const xml=new XMLSerializer().serializeToString(svg);
+
+    const svg64='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+
+    const vb=svg.viewBox.baseVal;
+
+    const w=vb&&vb.width?vb.width:760, h=vb&&vb.height?vb.height:480;
+
+    const img=new Image();
+
+    img.onload=function(){
+
+      try{
+
+        const c=document.createElement('canvas');
+
+        c.width=w; c.height=h;
+
+        const ctx=c.getContext('2d');
+
+        ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h);
+
+        ctx.drawImage(img,0,0,w,h);
+
+        resolve(c.toDataURL('image/png'));
+
+      }catch(e){resolve('');}
+
+    };
+
+    img.onerror=function(){resolve('');};
+
+    img.src=svg64;
+
+  });
+
+}
+
+async function generateReport(){
+
+  const R=window._report;
+
+  if(!R){alert('请先点击【重新计算】生成结果后再生成报告');return;}
+
+  // 先把全部图表转成 PNG，确保报告内嵌的是可靠位图
+
+  const chartImages={};
+
+  for(const c of CHARTS){
+
+    const svg=document.getElementById(c.id);
+
+    if(svg) chartImages[c.id]=await svgToPNGDataURL(svg);
+
+  }
+
+  const w=window.open('','_blank');
+
+  if(!w){alert('浏览器阻止了新窗口，请允许弹出窗口后重试');return;}
+
+  w.document.open();
+
+  w.document.write(buildReportHtml(R, chartImages));
+
+  w.document.close();
+
+  // 等待报告内全部图片加载完成后再触发打印，避免图像缺失
+
+  const imgs=w.document.images||[];
+
+  let pending=imgs.length;
+
+  function tryPrint(){ if(--pending<=0){ try{w.focus();w.print();}catch(e){} } }
+
+  if(pending===0){ try{w.focus();w.print();}catch(e){} }
+
+  else{
+
+    for(let i=0;i<imgs.length;i++){ imgs[i].onload=tryPrint; imgs[i].onerror=tryPrint; }
+
+    setTimeout(function(){ if(pending>0){pending=1;tryPrint();} },1500); // 兜底超时
+
+  }
+
+}
+
+function buildReportHtml(R, chartImages){
+
+  const p=R.p,M=R.M,S=R.S,rows=R.rows||[];
+
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  const fmt=(v,d)=>{if(v==null||isNaN(v))return'-';d=d==null?2:d;return Number(v).toFixed(d);};
+
+  let minAT=1e9,maxAU=-1e9,maxAF=-1e9,allNG=0,maxAW=-1e9,maxAY=-1e9,maxAJ=-1e9;
+
+  rows.forEach(r=>{
+
+    if(r.AT<minAT)minAT=r.AT;
+
+    if(r.AU>maxAU)maxAU=r.AU;
+
+    if(Math.abs(r.AF)>maxAF)maxAF=Math.abs(r.AF);
+
+    if(r.AW>maxAW)maxAW=r.AW;
+
+    if(r.AY>maxAY)maxAY=r.AY;
+
+    if(r.AJ>maxAJ)maxAJ=r.AJ;
+
+    if(r.Y==='NG')allNG++;
+
+  });
+
+  const last=rows[rows.length-1];
+
+  const maxAngle=last?last.g:0;
+
+  const strokeMargin=S.F13-2*S.F14-185;
+
+  const hinge=document.getElementById('hingeType').value==='gooseneck'?'鹅颈式铰链':'四连杆铰链';
+
+  const v=id=>{const e=document.getElementById(id);return e?e.value:'';};
+
+
+
+  const kv=function(list){return '<table class="kv"><tr><th style="width:46%">参数</th><th style="width:34%">数值</th><th style="width:20%">单位</th></tr>'+list.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>').join('')+'</table>';};
+
+  const scls=x=>x>=0?'ok':'ng';
+
+
+
+  const paramTable=kv([
+
+    ['铰链类型',hinge,''],
+
+    ['最大开启角度',v('maxAngle'),'°'],
+
+    ['上坡角度 / 下坡角度',v('sAngUp')+' / '+v('sAngDown'),'°'],
+
+    ['机盖重量',v('D16'),'kg'],
+
+    ['电撑杆数量',v('D17'),'根'],
+
+    ['铰链摩擦力矩',v('D18'),'Nm'],
+
+    ['操作铰链摩擦力矩',v('D27'),'Nm'],
+
+    ['低温 / 常温 / 高温温度',v('mT10')+' / '+v('mT9')+' / '+v('mT11'),'°C'],
+
+    ['低温 / 常温 / 高温摩擦系数',fmt(p.mD10)+' / '+fmt(p.mD9)+' / '+fmt(p.mD11),''],
+
+    ['齿轮箱传动比',p.mD15,''],
+
+    ['齿轮箱传动效率 / 丝杆传动效率',fmt(p.mD16)+' / '+fmt(p.mD17),''],
+
+    ['阻尼器常温扭矩',fmt(p.mD18),'Nm'],
+
+    ['丝杆导程',p.mD31,'mm'],
+
+    ['弹簧刚度系数 K',fmt(S.F23),''],
+
+    ['全开后弹簧被压缩距离',v('sF15'),'mm']
+
+  ]);
+
+
+
+  const kpiCards=[
+
+    ['开启最大角度',fmt(maxAngle,1),'°','ok'],
+
+    ['行程余量',fmt(strokeMargin,1),'mm',scls(strokeMargin)],
+
+    ['开启电机扭矩(最大)',fmt(maxAF),'mm·N','ok'],
+
+    ['电机开启推力(最大)',fmt(maxAJ),'N','ok'],
+
+    ['手动关闭力常温(min)',fmt(minAT),'N','ok'],
+
+    ['手动开启力常温(max)',fmt(maxAU),'N','ok'],
+
+    ['手动开启力低温(max)',fmt(maxAW),'N','ok'],
+
+    ['手动开启力高温(max)',fmt(maxAY),'N','ok'],
+
+    ['常温系统摩擦力',fmt(M.D28),'N','ok'],
+
+    ['最大剪切应力',fmt(S.F17),'M.pa','ok'],
+
+    ['行程NG数量',String(allNG)+' / '+rows.length,'','ok']
+
+  ];
+
+  const kpiHtml=kpiCards.map(k=>'<div class="kpi '+k[3]+'"><div class="kk">'+k[0]+'</div><div class="kv2"><b>'+k[1]+'</b> <span>'+k[2]+'</span></div></div>').join('');
+
+
+
+  const motorTable=kv([
+
+    ['阻尼器扭矩 常温 / 低温 / 高温',fmt(M.D18)+' / '+fmt(M.D19)+' / '+fmt(M.D20),'Nm'],
+
+    ['系统总摩擦力矩 常温 / 低温 / 高温',fmt(M.D25)+' / '+fmt(M.D26)+' / '+fmt(M.D27),'Nm'],
+
+    ['单系统摩擦力 常温 / 低温 / 高温',fmt(M.D28)+' / '+fmt(M.D29)+' / '+fmt(M.D30),'N'],
+
+    ['电机转子摩擦力矩',fmt(M.D24),'Nm']
+
+  ]);
+
+
+
+  const springTable=kv([
+
+    ['电撑杆全关长度 / 总长',fmt(S.F12)+' / '+fmt(S.F13),'mm'],
+
+    ['电撑杆行程 / 固定行程',fmt(S.F14)+' / '+fmt(S.F16),'mm'],
+
+    ['全开后弹簧被压缩距离',fmt(S.F15),'mm'],
+
+    ['最大剪切应力 / 最小剪切应力',fmt(S.F17)+' / '+fmt(S.F18),'M.pa'],
+
+    ['平均应力 / 应力幅',fmt(S.F27)+' / '+fmt(S.F28),'M.pa'],
+
+    ['弹簧中径 / 弹簧指数',fmt(S.F19)+' / '+fmt(S.F24),'mm'],
+
+    ['刚度系数 K',fmt(S.F23),''],
+
+    ['弹簧受到最大力 / 最小力',fmt(S.F25)+' / '+fmt(S.F26),'N'],
+
+    ['弹簧圈数 / 弹簧最低长度',fmt(S.F31)+' / '+fmt(S.F32),''],
+
+    ['弹簧弹性模量',fmt(S.F33),'GPa']
+
+  ]);
+
+
+
+  const charts=[
+
+    ['ch-op','操作力曲线（手动开启/关闭力 vs 开启角度）'],
+
+    ['ch-tq','双根弹簧力矩曲线 vs 开启角度'],
+
+    ['ch-arm','电撑杆力臂曲线 vs 开启角度'],
+
+    ['ch-out','电撑杆输出力曲线 vs 开启角度'],
+
+    ['ch-mtr','电机平坡转速和力矩曲线 vs 开启角度']
+
+  ];
+
+  const chartsHtml=charts.map(function(c){
+
+    const src=chartImages?chartImages[c[0]]:'';
+
+    return '<div class="fig"><div class="figcap">'+c[1]+'</div>'+(src?'<img src="'+src+'"/>':'')+'</div>';
+
+  }).join('');
+
+
+
+  const dateStr=new Date().toLocaleString('zh-CN',{hour12:false});
+
+
+
+  return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>电撑杆力值校核报告</title><style>'
+
+    +'@page{size:A4;margin:14mm}'
+
+    +'body{font-family:"Microsoft YaHei","SimSun",sans-serif;color:#1f2937;font-size:12px;line-height:1.5;margin:0;padding:0 8px}'
+
+    +'.toolbar{position:fixed;top:0;left:0;right:0;z-index:99;background:#1e3a8a;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}'
+
+    +'.toolbar b{flex:1}'
+
+    +'.toolbar button{padding:8px 16px;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}'
+
+    +'.tb-main{background:#fff;color:#1e3a8a}'
+
+    +'.tb-ghost{background:rgba(255,255,255,.18);color:#fff}'
+
+    +'.content{margin-top:54px}'
+
+    +'h1{text-align:center;color:#1e3a8a;font-size:20px;margin:18px 0 2px}'
+
+    +'.meta{text-align:center;color:#6b7280;font-size:11px;margin-bottom:14px}'
+
+    +'h2{font-size:14px;color:#1e3a8a;border-left:4px solid #2563eb;padding-left:8px;margin:18px 0 8px}'
+
+    +'table{width:100%;border-collapse:collapse;margin-bottom:6px}'
+
+    +'th,td{border:1px solid #d1d5db;padding:4px 6px;text-align:center;font-size:11px}'
+
+    +'th{background:#eef2ff;color:#1e3a8a}'
+
+    +'.kv td:first-child{text-align:left;background:#f8fafc}'
+
+    +'.kpis{display:flex;flex-wrap:wrap;gap:8px}'
+
+    +'.kpi{border:1px solid #d1d5db;border-radius:8px;padding:8px 10px;width:150px}'
+
+    +'.kpi .kk{font-size:11px;color:#6b7280;margin-bottom:4px}'
+
+    +'.kpi .kv2 b{font-size:16px;color:#1e3a8a}'
+
+    +'.kpi .kv2 span{font-size:11px;color:#6b7280}'
+
+    +'.ok{color:#16a34a;font-weight:600}'
+
+    +'.ng{color:#dc2626;font-weight:600}'
+
+    +'tr{page-break-inside:avoid}'
+
+    +'.figcap{font-size:12px;color:#1e3a8a;font-weight:600;margin:14px 0 4px}'
+
+    +'.fig img{width:100%;height:auto;display:block;border:1px solid #e5e7eb;border-radius:6px}'
+
+    +'@media print{.fig{page-break-inside:avoid}.fig:not(:first-of-type){page-break-before:always}}'
+
+    +'@media print{.toolbar{display:none}.content{margin-top:0}}'
+
+    +'</style></head><body>'
+
+    +'<div class="toolbar"><b>📄 电撑杆力值校核报告</b><button class="tb-main" onclick="window.print()">🖨 打印 / 另存为 PDF</button><button class="tb-ghost" onclick="window.close()">关闭</button></div>'
+
+    +'<div class="content">'
+
+    +'<h1>电撑杆力值校核报告</h1>'
+
+    +'<div class="meta">铰链类型：'+esc(hinge)+'　·　生成时间：'+esc(dateStr)+'</div>'
+
+    +'<div class="section"><h2>一、设计输入参数</h2>'+paramTable+'</div>'
+
+    +'<div class="section"><h2>二、校核结论（关键结果）</h2><div class="kpis">'+kpiHtml+'</div></div>'
+
+    +'<div class="section"><h2>三、电机 / 阻尼器汇总</h2>'+motorTable+'</div>'
+
+    +'<div class="section"><h2>四、弹簧校核汇总</h2>'+springTable+'</div>'
+
+    +'<div class="section"><h2>五、计算图表</h2>'+chartsHtml+'</div>'
+
+    +'</div></body></html>';
+
+}
+
+
+
+/* ----参数保存 / 加载 (localStorage)---- */
+
+const INPUT_IDS=['hingeType','maxAngle','sAngUp','sAngDown','D9','F9','D10','F10','D11','F11','D12','F12','D13','F13','D14','F14','D15','F15','D16','D17','D18','D27','D30','F30','D44','gIx','gIz','mT9','mT10','mT11','mD15','mD16','mD17','mD18','mD31','sF15','sF20','sF21','sF22','sF33'];
+
+const INPUT_DEFAULT={hingeType:'4bar',maxAngle:62,sAngUp:20,sAngDown:20,D9:306,F9:807,D10:363,F10:800,D11:241,F11:722,D12:129,F12:734,D13:-107,F13:737,D14:86,F14:803,D15:-376,F15:822,D16:14.1,D17:2,D18:2,D27:3,D30:-1021,F30:752,D44:30,gIx:497,gIz:886,mT9:25,mT10:-20,mT11:60,mD15:22,mD16:0.85,mD17:0.85,mD18:0.25,mD31:9,sF15:95,sF20:31,sF21:6,sF22:4,sF33:79};
+
+const LS_KEY='spgb_saved_schemes';
+
+function readSchemeState(){
+
+  const o={};INPUT_IDS.forEach(id=>o[id]=document.getElementById(id).value);
+
+  return o;
+
+}
+
+function applySchemeState(o){
+
+  INPUT_IDS.forEach(id=>{const e=document.getElementById(id);if(e&&o[id]!==undefined)e.value=o[id];});
+
+}
+
+function loadSchemes(){
+
+  try{const raw=localStorage.getItem(LS_KEY);return raw?JSON.parse(raw):[];}
+
+  catch(e){return [];}
+
+}
+
+function persistSchemes(list){
+
+  try{localStorage.setItem(LS_KEY,JSON.stringify(list));}
+
+  catch(e){alert('保存失败：浏览器存储不可用');}
+
+}
+
+function computeSummary(){
+
+  const r=window._report;
+
+  if(!r||!r.rows||!r.rows.length)return null;
+
+  const rows=r.rows,S=r.S,M=r.M;
+
+  let minAT=1e9,maxAU=-1e9,maxAF=-1e9,allNG=0;
+
+  rows.forEach(x=>{if(x.AT<minAT)minAT=x.AT;if(x.AU>maxAU)maxAU=x.AU;if(Math.abs(x.AF)>maxAF)maxAF=Math.abs(x.AF);if(x.Y==='NG')allNG++;});
+
+  const last=rows[rows.length-1];
+
+  return {
+
+    hingeType: currentHingeMode(),
+
+    maxAngle: last?Number(last.g):0,
+
+    strokeMargin: S.F13-2*S.F14-185,
+
+    maxTorque: maxAF,
+
+    minCloseF: minAT,
+
+    maxOpenF: maxAU,
+
+    friction: M.D28,
+
+    shearStress: S.F17,
+
+    ngCount: allNG,
+
+    totalRows: rows.length
+
+  };
+
+}
+
+function saveScheme(){
+
+  const name=(document.getElementById('saveNameInput')?document.getElementById('saveNameInput').value:'').trim()
+
+    || ('方案'+new Date().toLocaleString('zh-CN',{hour12:false}));
+
+  if(!window._report) run(); // 确保保存时已生成计算结果
+
+  const list=loadSchemes();
+
+  list.push({name:name,time:new Date().toLocaleString('zh-CN',{hour12:false}),state:readSchemeState(),summary:computeSummary()});
+
+  persistSchemes(list);
+
+  renderSaveList();
+
+  alert('已保存方案："'+name+'"');
+
+}
+
+function loadScheme(idx){
+
+  const list=loadSchemes();const item=list[idx];
+
+  if(!item){alert('未找到该方案');return;}
+
+  applySchemeState(item.state);
+
+  run();
+
+  hideSaved();
+
+  alert('已加载方案："'+item.name+'"');
+
+}
+
+function deleteScheme(idx){
+
+  const list=loadSchemes();list.splice(idx,1);persistSchemes(list);renderSaveList();
+
+}
+
+function renderSaveList(){
+
+  const box=document.getElementById('saveList');if(!box)return;
+
+  const list=loadSchemes();
+
+  if(!list.length){box.innerHTML="<div class='empty'>暂无已保存方案。可在左侧输入参数后点击「💾 保存参数」。</div>";return;}
+
+  box.innerHTML=list.map((s,i)=>
+
+    "<div class='save-item'><div class='si-name'>"+s.name+"</div>"+
+
+    "<div class='si-time'>🕒 "+s.time+"</div>"+
+
+    "<button class='si-btn si-load' onclick='loadScheme("+i+")'>加载并计算</button>"+
+
+    "<button class='si-btn si-del' onclick='deleteScheme("+i+")'>删除</button></div>").join("");
+
+}
+
+function showSaved(){
+
+  const ni=document.getElementById('saveNameInput');if(ni)ni.value='';
+
+  document.getElementById('saveOverlay').classList.add('show');
+
+  renderSaveList();
+
+}
+
+function hideSaved(){document.getElementById('saveOverlay').classList.remove('show');}
+
+document.addEventListener('keydown',function(e){if(e.key==='Escape')hideSaved();});
+
+
+
+/* ----运动轨迹可视化 (移植自 welcome.html)---- */
+
+let motionCanvas=null, motionCtx=null;
+
+let motionScale=0.4, motionPanX=0, motionPanY=0;
+
+let motionDragging=false, motionDragStart={x:0,y:0}, motionInitPan={x:0,y:0};
+
+let globalPointsData=[], globalAngleData=[], globalArmData=[];
+
+let motionRows=[], motionP=null;
+
+
+
+function motionToCanvas(px,py){return {x:motionPanX+px*motionScale, y:motionPanY-py*motionScale};}
+
+function motionToWorld(cpt){return {x:(cpt.x-motionPanX)/motionScale, y:(motionPanY-cpt.y)/motionScale};}
+
+
+
+function initMotionCanvas(){
+
+  motionCanvas=document.getElementById('motionCanvas');
+
+  if(!motionCanvas)return;
+
+  motionCtx=motionCanvas.getContext('2d');
+
+  const container=motionCanvas.parentElement;
+
+  const w=container.clientWidth, h=container.clientHeight;
+
+  motionCanvas.width=w; motionCanvas.height=h;
+
+  motionCanvas.style.width=w+'px'; motionCanvas.style.height=h+'px';
+
+  motionCanvas.addEventListener('mousedown',motionMouseDown);
+
+  window.addEventListener('mousemove',motionMouseMove);
+
+  window.addEventListener('mouseup',motionMouseUp);
+
+  const zs=document.getElementById('motionZoom');
+
+  if(zs)zs.addEventListener('input',(e)=>setMotionScale(parseFloat(e.target.value)));
+
+  const as=document.getElementById('angleSlider');
+
+  if(as)as.addEventListener('input',(e)=>updateModelByIndex(parseInt(e.target.value)));
+
+}
+
+
+
+function setMotionScale(v){
+
+  if(!motionCanvas)return;
+
+  const center={x:motionCanvas.width/2,y:motionCanvas.height/2};
+
+  const wc=motionToWorld(center);
+
+  motionScale=v;
+
+  motionPanX=center.x-wc.x*motionScale;
+
+  motionPanY=center.y-wc.y*motionScale;
+
+  const zs=document.getElementById('motionZoom'); if(zs)zs.value=motionScale;
+
+  document.getElementById('zoomPercent').innerText=Math.round(motionScale*100)+'%';
+
+  const as=document.getElementById('angleSlider');
+
+  updateModelByIndex(as?parseInt(as.value)||0:0);
+
+}
+
+function motionZoomIn(){setMotionScale(Math.min(motionScale*1.2,5));}
+
+function motionZoomOut(){setMotionScale(Math.max(motionScale/1.2,0.02));}
+
+
+
+function motionMouseDown(e){
+
+  motionDragging=true; motionDragStart={x:e.clientX,y:e.clientY};
+
+  motionInitPan={x:motionPanX,y:motionPanY};
+
+  if(motionCanvas)motionCanvas.style.cursor='grabbing';
+
+  e.preventDefault();
+
+}
+
+function motionMouseMove(e){
+
+  if(!motionDragging)return;
+
+  motionPanX=motionInitPan.x+(e.clientX-motionDragStart.x);
+
+  motionPanY=motionInitPan.y+(e.clientY-motionDragStart.y);
+
+  const as=document.getElementById('angleSlider');
+
+  updateModelByIndex(as?parseInt(as.value)||0:0);
+
+}
+
+function motionMouseUp(){
+
+  motionDragging=false;
+
+  if(motionCanvas)motionCanvas.style.cursor='grab';
+
+}
+
+
+
+function motionResetView(){
+
+  if(!globalPointsData.length)return;
+
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+
+  const KEYS=['A','B','C','D','GasFixed','GasMoving','Gravity','Operation','Active','InstantCenter'];
+
+  for(const pts of globalPointsData){
+
+    for(const k of KEYS){
+
+      const p=pts[k]; if(p&&isFinite(p.x)&&isFinite(p.y)){
+
+        if(p.x<minX)minX=p.x; if(p.x>maxX)maxX=p.x;
+
+        if(p.y<minZ)minZ=p.y; if(p.y>maxZ)maxZ=p.y;
+
+      }
+
+    }
+
+  }
+
+  if(minX===Infinity||maxX===minX||maxZ===minZ)return;
+
+  const pad=50;
+
+  const scaleX=(motionCanvas.width-2*pad)/(maxX-minX);
+
+  const scaleZ=(motionCanvas.height-2*pad)/(maxZ-minZ);
+
+  motionScale=Math.min(scaleX,scaleZ);
+
+  const cx=(minX+maxX)/2, cz=(minZ+maxZ)/2;
+
+  motionPanX=motionCanvas.width/2-cx*motionScale;
+
+  motionPanY=motionCanvas.height/2-cz*motionScale;
+
+  const zs=document.getElementById('motionZoom'); if(zs)zs.value=motionScale;
+
+  document.getElementById('zoomPercent').innerText=Math.round(motionScale*100)+'%';
+
+  const as=document.getElementById('angleSlider');
+
+  updateModelByIndex(as?parseInt(as.value)||0:0);
+
+}
+
+
+
+/* 由 rows 构造可视化数据（不修改计算逻辑，仅消费 computeRow 输出） */
+
+function buildMotionData(rows,p){
+
+  globalPointsData=[]; globalAngleData=[]; globalArmData=[];
+
+  rows.forEach(r=>{
+
+    globalAngleData.push(r.L);
+
+    globalArmData.push(r.levM);
+
+    if(hingeMode==='gooseneck'){
+
+      globalPointsData.push({
+
+        A:null, B:null, C:null, D:null,
+
+        GasFixed:{x:p.D13,y:p.F13}, GasMoving:{x:r.U,y:r.V},
+
+        Gravity:{x:r.AL,y:r.AM}, Operation:{x:r.AN,y:r.AO},
+
+        Active:{x:r.U,y:r.V}, InstantCenter:{x:r.AP,y:r.AQ}
+
+      });
+
+    }else{
+
+      globalPointsData.push({
+
+        A:{x:r.O,y:r.P}, B:{x:r.Q,y:r.R},
+
+        C:{x:p.D11,y:p.F11}, D:{x:p.D12,y:p.F12},
+
+        GasFixed:{x:p.D13,y:p.F13}, GasMoving:{x:r.U,y:r.V},
+
+        Gravity:{x:r.AL,y:r.AM}, Operation:{x:r.AN,y:r.AO},
+
+        Active:{x:r.U,y:r.V}, InstantCenter:{x:r.AP,y:r.AQ}
+
+      });
+
+    }
+
+  });
+
+  const as=document.getElementById('angleSlider');
+
+  if(as){as.max=Math.max(0,rows.length-1); if(parseInt(as.value)>as.max)as.value=as.max;}
+
+  motionRows=rows; motionP=p;
+
+}
+
+
+
+function drawMotionTrajectory(key,color){
+
+  if(!motionCtx||globalPointsData.length<2)return;
+
+  const first=globalPointsData[0][key]; if(!first)return;
+
+  motionCtx.strokeStyle=color; motionCtx.lineWidth=1.5; motionCtx.setLineDash([4,3]);
+
+  motionCtx.beginPath();
+
+  const s=motionToCanvas(first.x,first.y); motionCtx.moveTo(s.x,s.y);
+
+  for(let i=1;i<globalPointsData.length;i++){
+
+    const p=globalPointsData[i][key]; if(!p)continue;
+
+    const c=motionToCanvas(p.x,p.y); motionCtx.lineTo(c.x,c.y);
+
+  }
+
+  motionCtx.stroke(); motionCtx.setLineDash([]);
+
+}
+
+
+
+function drawMechanism(pts,info){
+
+  if(!motionCtx||!pts)return;
+
+  motionCtx.clearRect(0,0,motionCanvas.width,motionCanvas.height);
+
+  motionCtx.save();
+
+  motionCtx.strokeStyle='#ddd'; motionCtx.lineWidth=0.5;
+
+  for(let y=0;y<motionCanvas.height;y+=50){motionCtx.beginPath();motionCtx.moveTo(0,y);motionCtx.lineTo(motionCanvas.width,y);motionCtx.stroke();}
+
+  for(let x=0;x<motionCanvas.width;x+=50){motionCtx.beginPath();motionCtx.moveTo(x,0);motionCtx.lineTo(x,motionCanvas.height);motionCtx.stroke();}
+
+  const o=motionToCanvas(0,0);
+
+  motionCtx.strokeStyle='#cbd5e1';
+
+  motionCtx.beginPath();motionCtx.moveTo(o.x,0);motionCtx.lineTo(o.x,motionCanvas.height);motionCtx.stroke();
+
+  motionCtx.beginPath();motionCtx.moveTo(0,o.y);motionCtx.lineTo(motionCanvas.width,o.y);motionCtx.stroke();
+
+  motionCtx.restore();
+
+
+
+  function link(p1,p2,color){
+
+    if(!p1||!p2)return;
+
+    const a=motionToCanvas(p1.x,p1.y), b=motionToCanvas(p2.x,p2.y);
+
+    motionCtx.beginPath();motionCtx.moveTo(a.x,a.y);motionCtx.lineTo(b.x,b.y);
+
+    motionCtx.strokeStyle=color;motionCtx.lineWidth=2;motionCtx.stroke();
+
+  }
+
+  function point(p,name,color){
+
+    if(!p)return;
+
+    const a=motionToCanvas(p.x,p.y);
+
+    motionCtx.fillStyle=color;motionCtx.beginPath();motionCtx.arc(a.x,a.y,5,0,2*Math.PI);motionCtx.fill();
+
+    motionCtx.fillStyle='#000';motionCtx.font='12px Arial';motionCtx.fillText(name,a.x+6,a.y-6);
+
+  }
+
+
+
+  if(pts.InstantCenter){
+
+    const ic=motionToCanvas(pts.InstantCenter.x,pts.InstantCenter.y);
+
+    motionCtx.strokeStyle='#9b59b6';motionCtx.lineWidth=2;
+
+    motionCtx.beginPath();motionCtx.arc(ic.x,ic.y,8,0,2*Math.PI);motionCtx.stroke();
+
+    motionCtx.beginPath();motionCtx.moveTo(ic.x-12,ic.y);motionCtx.lineTo(ic.x+12,ic.y);motionCtx.stroke();
+
+    motionCtx.beginPath();motionCtx.moveTo(ic.x,ic.y-12);motionCtx.lineTo(ic.x,ic.y+12);motionCtx.stroke();
+
+  }
+
+
+
+  if(hingeMode==='gooseneck'){
+
+    // 鹅颈式：机盖连杆 = 瞬心—操作点 / 瞬心—重心，绕固定瞬心旋转
+
+    link(pts.InstantCenter,pts.Operation,'#3498db');
+
+    link(pts.InstantCenter,pts.Gravity,'#3498db');
+
+    link(pts.GasFixed,pts.GasMoving,'#e74c3c');
+
+  }else{
+
+    link(pts.A,pts.B,'#3498db');
+
+    link(pts.B,pts.C,'#3498db');
+
+    link(pts.A,pts.D,'#3498db');
+
+    link(pts.GasFixed,pts.GasMoving,'#e74c3c');
+
+    if(pts.Gravity)link(pts.A,pts.Gravity,'#f39c12');
+
+    if(pts.Operation)link(pts.A,pts.Operation,'#2ecc71');
+
+    if(pts.Active)link(pts.A,pts.Active,'#e67e22');
+
+  }
+
+
+
+  point(pts.A,'A','#e74c3c');
+
+  point(pts.B,'B','#e74c3c');
+
+  point(pts.C,'C','#e74c3c');
+
+  point(pts.D,'D','#e74c3c');
+
+  point(pts.GasFixed,'固定F','#1abc9c');
+
+  point(pts.GasMoving,'活动E','#1abc9c');
+
+  if(pts.Gravity)point(pts.Gravity,'重心','#f39c12');
+
+  if(pts.Operation)point(pts.Operation,'操作点','#2ecc71');
+
+  if(pts.InstantCenter)point(pts.InstantCenter,'瞬心','#9b59b6');
+
+
+
+  if(info){
+
+    motionCtx.fillStyle='#2c3e50';motionCtx.font='bold 14px Arial';
+
+    motionCtx.fillText('打开角 = '+info.L.toFixed(1)+'°',20,30);
+
+    motionCtx.fillText('力臂 M = '+info.levM.toFixed(1)+' mm',20,55);
+
+    motionCtx.fillText('电撑杆总长 W = '+info.W.toFixed(1)+' mm',20,80);
+
+  }
+
+  drawMotionTrajectory('InstantCenter','rgba(155,89,182,0.55)');
+
+  drawMotionTrajectory('Gravity','rgba(243,156,18,0.55)');
+
+  drawMotionTrajectory('Operation','rgba(46,204,113,0.55)');
+
+}
+
+
+
+function updateModelByIndex(idx){
+
+  if(idx<0||idx>=globalPointsData.length)return;
+
+  const pts=globalPointsData[idx], r=motionRows[idx];
+
+  const info=r?{L:r.L,levM:r.levM,W:r.W}:null;
+
+  drawMechanism(pts,info);
+
+  const av=document.getElementById('angleVal');
+
+  if(av)av.innerText=(r?r.L:0).toFixed(1)+'°';
+
+  const ab=document.getElementById('motionBadge');
+
+  if(ab)ab.textContent='第 '+(idx+1)+'/'+globalPointsData.length+' 步';
+
+}
+
+
+
+function refreshMotion(rows,p){
+
+  buildMotionData(rows,p);
+
+  if(motionCanvas&&motionCanvas.width===0)initMotionCanvas();
+
+  motionResetView();
+
+}
+
+
+
+/* ----主流程---- */
+
+/* ----迭代表构建：截断到打开角 L 的峰值，消除折返分支----
+
+   与 welcome 文件"JD>θ 即 break"、以及本文件 drawAll 曲线的峰值截断逻辑一致。 */
+
+function buildRows(p,M,maxA){
+
+  const all=[];
+
+  ANGLES.forEach(g=>{ if(g<=maxA) all.push(hingeMode==='gooseneck'?computeRowGooseneck(p,M,g):computeRow(p,M,g)); });
+
+  if(!all.length) return all;
+
+  let peak=0;
+
+  for(let i=1;i<all.length;i++) if(all[i].L>all[peak].L) peak=i;
+
+  return all.slice(0,peak+1);
+
+}
+
+
+
+function run(){
+
+  syncHingeModeUI();
+
+  const p=readInputs();
+
+  const M=calcMotor(p);
+
+  // 最大开启角度：限制迭代表/曲线/汇总只计算到该角度
+
+  let maxA=num('maxAngle',62);
+
+  if(isNaN(maxA)||maxA<0)maxA=0;
+
+  if(maxA>62)maxA=62;
+
+  let rows=buildRows(p,M,maxA);
+
+  // 电撑杆总长 = 峰值开启角度对应的电撑杆长度 W（非输入项，自动推导）
+
+  p.sF13=rows[rows.length-1].W;
+
+  rows=buildRows(p,M,maxA);
+
+  const S=calcSpringAll(p,M,rows);
+
+  addSlope(p,M,rows);
+
+  renderMotor(M); renderSpring(S); renderKPI(rows,M,S); renderTable(rows);
+
+  const f26=document.getElementById('sF26'); if(f26)f26.value=fmt(S.F26);
+
+  drawAll(rows);
+
+  window._report={p:p,M:M,S:S,rows:rows};
+
+  refreshMotion(rows,p);
+
+  const tb=document.getElementById('tableBadge'); if(tb)tb.textContent=rows.length+" 行";
+
+  const cb=document.getElementById('curveBadge'); if(cb)cb.textContent=CHARTS.length+" 图";
+
+  syncSliderFromParams();
+
+  syncCompressSlider();
+
+}
+
+function resetAll(){
+
+  applySchemeState(INPUT_DEFAULT);
+
+  run();
+
+}
+
+function goDataMgr(){
+
+  window.location.href='电撑杆数据管理.html';
+
+}
+
+// 从数据管理页点击"加载并计算"后跳转回来，自动加载指定方案；否则应用默认方案状态
+
+function autoLoadFromDataMgr(){
+
+  try{
+
+    const idx=localStorage.getItem('spgb_selected_scheme');
+
+    if(idx!==null){
+
+      localStorage.removeItem('spgb_selected_scheme');
+
+      const i=parseInt(idx,10);
+
+      if(!isNaN(i)){ loadScheme(i); return; }
+
+    }
+
+    const def=localStorage.getItem('spgb_default_scheme_state');
+
+    if(def){
+
+      try{ applySchemeState(JSON.parse(def)); run(); }catch(e){}
+
+    }
+
+  }catch(e){}
+
+}
+
+initMotionCanvas();
+
+run();
+
+autoLoadFromDataMgr();
+
+</script>
+
+</body>
+
+</html>

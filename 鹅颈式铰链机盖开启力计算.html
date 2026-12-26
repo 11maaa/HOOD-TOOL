@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>气弹簧计算工具 | 开启/关闭力曲线 + 数据导出 + 顶出力F1/F2</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: linear-gradient(145deg, #e9f0f5 0%, #d9e2ec 100%);
+            font-family: 'Segoe UI', 'Roboto', 'Inter', system-ui, -apple-system, sans-serif;
+            padding: 30px 24px;
+            color: #1a2c3e;
+        }
+
+        .dashboard {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.75);
+            backdrop-filter: blur(2px);
+            border-radius: 2.5rem;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.6);
+            overflow: hidden;
+            padding: 1.8rem 2rem;
+            transition: all 0.2s;
+        }
+
+        h1 {
+            font-size: 1.9rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #1F4A6E, #2B6C8F);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+            display: inline-block;
+            margin-bottom: 0.25rem;
+        }
+
+        .sub {
+            color: #4a627a;
+            border-left: 4px solid #2b6c8f;
+            padding-left: 1rem;
+            margin-bottom: 1.5rem;
+            font-weight: 450;
+        }
+
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1.6fr;
+            gap: 1.8rem;
+        }
+
+        .input-panel {
+            background: white;
+            border-radius: 1.8rem;
+            padding: 1.2rem 1.5rem;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        .input-panel h3 {
+            font-weight: 600;
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            color: #1F4A6E;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 2px solid #e2edf2;
+            padding-bottom: 0.5rem;
+        }
+
+        .param-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.9rem 1.2rem;
+        }
+
+        .param-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+
+        .param-item label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #4a6f8c;
+        }
+
+        .param-item input {
+            background: #f8fafc;
+            border: 1px solid #cbdde9;
+            border-radius: 1rem;
+            padding: 0.5rem 0.8rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #0a2b3e;
+            transition: 0.2s;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .param-item input:focus {
+            outline: none;
+            border-color: #2b6c8f;
+            box-shadow: 0 0 0 3px rgba(43,108,143,0.2);
+            background: white;
+        }
+
+        /* 滑块样式 */
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 6px;
+        }
+        .slider-group input[type="range"] {
+            flex: 1;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #cbdde9;
+            border-radius: 5px;
+            outline: none;
+        }
+        .slider-group input[type="range"]:focus {
+            outline: none;
+        }
+        .slider-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #2b6c8f;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .pressure-value {
+            font-weight: 700;
+            min-width: 45px;
+            text-align: right;
+            color: #1f5572;
+        }
+
+        .btn-calc {
+            background: #2b6c8f;
+            border: none;
+            width: 100%;
+            margin-top: 1.5rem;
+            padding: 0.8rem;
+            border-radius: 2rem;
+            font-weight: 700;
+            font-size: 1rem;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+
+        .btn-calc:hover {
+            background: #1f5572;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 18px -8px rgba(31,84,114,0.4);
+        }
+
+        .result-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .stats-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 1.4rem;
+            padding: 0.8rem 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+            border: 1px solid #eef3f8;
+            text-align: center;
+        }
+
+        .stat-card .label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #6c8dab;
+            text-transform: uppercase;
+        }
+
+        .stat-card .value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #1f4a6e;
+            font-family: monospace;
+        }
+
+        .unit {
+            font-size: 0.7rem;
+            font-weight: normal;
+            color: #7c9cbb;
+        }
+
+        .badge-y {
+            display: inline-block;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 0.1rem 0.45rem;
+            border-radius: 0.6rem;
+            color: #16a34a;
+            background: #dcfce7;
+            margin-left: 0.3rem;
+        }
+        .badge-y.ng {
+            color: #dc2626;
+            background: #fee2e2;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 1rem;
+            box-shadow: 0 8px 18px rgba(0,0,0,0.05);
+            position: relative;
+        }
+
+        canvas {
+            max-height: 380px;
+            width: 100%;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+            margin-top: 0.5rem;
+        }
+
+        .btn-icon {
+            background: #f0f4f8;
+            border: 1px solid #cbdde9;
+            border-radius: 2rem;
+            padding: 0.4rem 1rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #1f5572;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-icon:hover {
+            background: #e2edf2;
+            border-color: #2b6c8f;
+            color: #0f3b52;
+        }
+
+        .legend-note {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 0.5rem;
+            color: #4d6f8c;
+        }
+
+        /* F1/F2 表格样式 */
+        .force-table {
+            background: white;
+            border-radius: 1.4rem;
+            padding: 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+            border: 1px solid #eef3f8;
+        }
+        .force-table h4 {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #1F4A6E;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .force-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 0.8rem;
+            text-align: center;
+        }
+        .force-card {
+            background: #f8fafc;
+            border-radius: 1rem;
+            padding: 0.5rem;
+        }
+        .temp-label {
+            font-weight: 700;
+            font-size: 0.75rem;
+            color: #2b6c8f;
+            background: #e2edf2;
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        .force-values {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 0.3rem;
+        }
+        .force-item {
+            font-size: 0.75rem;
+        }
+        .force-item .label {
+            font-size: 0.65rem;
+            color: #6c8dab;
+        }
+        .force-item .number {
+            font-weight: 700;
+            font-size: 1rem;
+            color: #1f4a6e;
+        }
+
+        footer {
+            margin-top: 2rem;
+            text-align: center;
+            font-size: 0.7rem;
+            color: #5c7f9c;
+            border-top: 1px solid #cde1ec;
+            padding-top: 1rem;
+        }
+
+        @media (max-width: 1000px) {
+            .grid-2col {
+                grid-template-columns: 1fr;
+                gap: 1.5rem;
+            }
+            body {
+                padding: 20px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <h1>⚙️ 气弹簧 · 机盖动力学计算</h1>
+    <div class="sub">开启力 / 关闭力曲线 | 温度补偿 | 实时压力滑块 | 顶出力F1(0°) & F2(最大角)</div>
+
+    <div class="grid-2col">
+        <!-- 左侧输入区 -->
+        <div class="input-panel">
+            <h3>📐 几何 & 物理参数</h3>
+            <div class="param-grid">
+                <div class="param-item"><label>🔹 铰链 X (C5)</label><input type="number" id="C5" value="265.4" step="any"></div>
+                <div class="param-item"><label>🔹 铰链 Z (E5)</label><input type="number" id="E5" value="812.7" step="any"></div>
+                <div class="param-item"><label>📍 气弹簧固定点 X</label><input type="number" id="C6" value="-199.94" step="any"></div>
+                <div class="param-item"><label>📍 气弹簧固定点 Y</label><input type="number" id="D6" value="-806.33" step="any"></div>
+                <div class="param-item"><label>📍 气弹簧固定点Z</label><input type="number" id="E6" value="708.34" step="any"></div>
+                <div class="param-item"><label>📍 气弹簧活动点 X</label><input type="number" id="C7" value="60.02" step="any"></div>
+                <div class="param-item"><label>📍 气弹簧活动点Y</label><input type="number" id="D7" value="-801.95" step="any"></div>
+                <div class="param-item"><label>📍 气弹簧活动点Z</label><input type="number" id="E7" value="728.04" step="any"></div>
+                <div class="param-item"><label>⚖️ 重量 (kg)</label><input type="number" id="C10" value="19.87" step="any"></div>
+                <div class="param-item"><label>✋ 操作点 X</label><input type="number" id="C12" value="-901.76" step="any"></div>
+                <div class="param-item"><label>✋ 操作点 Z</label><input type="number" id="E12" value="626.29" step="any"></div>
+                <div class="param-item"><label>🎯 重心 X</label><input type="number" id="C13" value="-370.82" step="any"></div>
+                <div class="param-item"><label>🎯 重心 Z</label><input type="number" id="E13" value="735.78" step="any"></div>
+                <div class="param-item"><label>📏 缸筒直径 (mm)</label><input type="number" id="C14" value="18" step="any"></div>
+                <div class="param-item"><label>📏 活塞杆直径 (mm)</label><input type="number" id="C15" value="8" step="any"></div>
+                <div class="param-item"><label>🧲 静摩擦力 (N)</label><input type="number" id="C16" value="30" step="any"></div>
+                <div class="param-item"><label>📐 最大开启角度 (°)</label><input type="number" id="C17" value="45" step="any"></div>
+                <div class="param-item">
+                    <label>🎈 0° 气弹簧压力 (MPa) <span style="font-weight:normal">(拖动滑块实时更新)</span></label>
+                    <div class="slider-group">
+                        <input type="range" id="pressureSlider" min="0" max="20" step="0.05" value="6.4">
+                        <input type="number" id="C22" value="6.4" step="any" style="width: 80px;">
+                    </div>
+                </div>
+                <div class="param-item"><label>🔁 开启幅度 (°)</label><input type="number" id="C26" value="0.2" step="any"></div>
+                <div class="param-item"><label>❄️ 低温温度 (°C)</label><input type="number" id="C28" value="-30" step="any"></div>
+                <div class="param-item"><label>🔥 高温温度 (°C)</label><input type="number" id="C29" value="80" step="any"></div>
+            </div>
+            <button class="btn-calc" id="calculateBtn">⟳ 重新计算 & 更新曲线</button>
+        </div>
+
+        <!-- 右侧结果区 -->
+        <div class="result-panel">
+            <div class="stats-cards">
+                <div class="stat-card"><div class="label">最大开启行程 C25</div><div class="value" id="statC25">-- mm</div></div>
+                <div class="stat-card"><div class="label">气弹簧最大力臂</div><div class="value" id="statMaxArm">-- mm</div></div>
+                <div class="stat-card"><div class="label">最大重力矩</div><div class="value" id="statMaxGravity">-- N·m</div></div>
+            </div>
+            
+            <!-- 新增 F1/F2 顶出力表格 -->
+            <div class="force-table">
+                <h4>📊 关键点顶出力 (F1: 0° / F2: 最大角度)</h4>
+                <div class="force-grid" id="forceTableContainer">
+                    <!-- 动态填充 JS 渲染 -->
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="forceChart" width="800" height="400" style="width:100%; height:auto; max-height:380px"></canvas>
+                <div class="button-group">
+                    <button class="btn-icon" id="downloadChartBtn">📸 下载图表 (PNG)</button>
+                    <button class="btn-icon" id="exportCsvBtn">📎 导出全部数据 (CSV)</button>
+                </div>
+                <div class="legend-note">📈 曲线: 开启力(实线) / 关闭力(虚线) — 常温·低温·高温 | 正值表示操作力方向</div>
+            </div>
+            <div class="stats-cards" style="grid-template-columns: repeat(2,1fr);">
+                <div class="stat-card"><div class="label">🔧 Y向夹角 C38 (°, &lt;10°为OK)</div><div class="value" id="statC38">-- °</div></div>
+                <div class="stat-card"><div class="label">⬇️ Y向分力 (常温顶出力×sin)</div><div class="value" id="statYForce">-- N</div></div>
+                <div class="stat-card"><div class="label">📦 最大行程比系数</div><div class="value" id="statRatio">--</div></div>
+            </div>
+        </div>
+    </div>
+    <footer>✓ 基于理想气体状态方程 & 力矩平衡 | 拖动压力滑块实时更新曲线、顶出力F1/F2及统计 | 可导出CSV详细数据</footer>
+</div>
+
+<script>
+    (function(){
+        // DOM 元素
+        const inputs = {
+            C5: document.getElementById('C5'), E5: document.getElementById('E5'),
+            C6: document.getElementById('C6'), D6: document.getElementById('D6'), E6: document.getElementById('E6'),
+            C7: document.getElementById('C7'), D7: document.getElementById('D7'), E7: document.getElementById('E7'),
+            C10: document.getElementById('C10'), C12: document.getElementById('C12'), E12: document.getElementById('E12'),
+            C13: document.getElementById('C13'), E13: document.getElementById('E13'),
+            C14: document.getElementById('C14'), C15: document.getElementById('C15'), C16: document.getElementById('C16'),
+            C17: document.getElementById('C17'), C22: document.getElementById('C22'), C26: document.getElementById('C26'),
+            C28: document.getElementById('C28'), C29: document.getElementById('C29')
+        };
+        const pressureSlider = document.getElementById('pressureSlider');
+        
+        let forceChart = null;
+        let lastDetailedRows = [];
+        
+        function getVal(id) { return parseFloat(document.getElementById(id).value); }
+        
+        // 同步压力滑块与输入框
+        function syncPressure() {
+            const sliderVal = parseFloat(pressureSlider.value);
+            const inputVal = parseFloat(inputs.C22.value);
+            if (Math.abs(sliderVal - inputVal) > 0.01) {
+                inputs.C22.value = sliderVal.toFixed(3);
+            } else {
+                pressureSlider.value = inputVal;
+            }
+            updateCalculation(); // 实时更新
+        }
+        
+        // 核心计算引擎，增加返回F1/F2顶出力
+        function computeAll() {
+            const C5 = getVal('C5'), E5 = getVal('E5');
+            const C6 = getVal('C6'), D6 = getVal('D6'), E6 = getVal('E6');
+            const C7 = getVal('C7'), D7 = getVal('D7'), E7 = getVal('E7');
+            const C10 = getVal('C10');
+            const C12 = getVal('C12'), E12 = getVal('E12');
+            const C13 = getVal('C13'), E13 = getVal('E13');
+            const C14 = getVal('C14'), C15 = getVal('C15');
+            const C16 = getVal('C16');
+            const maxAngleDeg = getVal('C17');
+            const C22 = getVal('C22');
+            const stepDeg = getVal('C26');
+            const C28 = getVal('C28');
+            const C29 = getVal('C29');
+            
+            if (stepDeg <= 0) return;
+            
+            const g = 9.8;
+            const C11 = C10 * g;
+            const C24 = Math.sqrt( (C6-C7)*(C6-C7) + (D6-D7)*(D6-D7) + (E6-E7)*(E6-E7) );
+            const C39 = Math.sqrt( (C6-C7)*(C6-C7) + (E6-E7)*(E6-E7) );
+            let C38_rad = Math.atan2(Math.abs(D7-D6), Math.abs(C39));
+            const C38 = C38_rad * 180 / Math.PI;
+            
+            const C23 = C22 * (1 + 20/273);
+            const C27 = C22 * (1 + C28/273);
+            const C30 = C22 * (1 + C29/273);
+            
+            const areaPiston = Math.PI * C15 * C15 / 4;
+            const ratioArea = (C15/C14) * (C15/C14);
+            
+            // 第一步: 获取最大行程C25 (精确包含终点)
+            const stepsCount = Math.max(1, Math.round(maxAngleDeg / stepDeg));
+            let C25 = 0;
+            for (let i = 0; i <= stepsCount; i++) {
+                let ang = i * stepDeg;
+                if (ang > maxAngleDeg + 1e-8) ang = maxAngleDeg;
+                const rad = ang * Math.PI / 180;
+                const I5 = (C6 - C5) * Math.cos(-rad) - (E6 - E5) * Math.sin(-rad) + C5;
+                const J5 = (C6 - C5) * Math.sin(-rad) + (E6 - E5) * Math.cos(-rad) + E5;
+                const currentStroke = Math.sqrt( (I5 - C7)*(I5 - C7) + (J5 - E7)*(J5 - E7) ) - C39;
+                if (Math.abs(ang - maxAngleDeg) < 1e-6) C25 = currentStroke;
+            }
+            if (C25 < 0) C25 = 0;
+            
+            // 第二步循环: 收集数据和顶出力F1/F2
+            const angles = [];
+            const openForceNorm = [], openForceLow = [], openForceHigh = [];
+            const closeForceNorm = [], closeForceLow = [], closeForceHigh = [];
+            const detailedRows = [];
+            let maxGravityMoment = 0, maxSpringArm = 0;
+            
+            // 用于存储F1(0°)和F2(最大角)的顶出力
+            let F1 = { norm: 0, low: 0, high: 0 };
+            let F2 = { norm: 0, low: 0, high: 0 };
+            
+            for (let i = 0; i <= stepsCount; i++) {
+                let ang = i * stepDeg;
+                if (ang > maxAngleDeg + 1e-8) ang = maxAngleDeg;
+                const H5 = ang * Math.PI / 180;
+                const I5 = (C6 - C5) * Math.cos(-H5) - (E6 - E5) * Math.sin(-H5) + C5;
+                const J5 = (C6 - C5) * Math.sin(-H5) + (E6 - E5) * Math.cos(-H5) + E5;
+                const K5 = (C13 - C5) * Math.cos(-H5) - (E13 - E5) * Math.sin(-H5) + C5;
+                const L5 = (C13 - C5) * Math.sin(-H5) + (E13 - E5) * Math.cos(-H5) + E5;
+                const O5 = (C12 - C5) * Math.cos(-H5) - (E12 - E5) * Math.sin(-H5) + C5;
+                const P5 = (C12 - C5) * Math.sin(-H5) + (E12 - E5) * Math.cos(-H5) + E5;
+                
+                const leverGravity = Math.abs(K5 - C5);
+                const N5 = leverGravity * C11;
+                if (N5 > maxGravityMoment) maxGravityMoment = N5;
+                
+                const numerator = Math.abs( (J5 - E7)*C5 + (C7 - I5)*E5 + (I5*E7 - C7*J5) );
+                const denominator = Math.sqrt( (J5 - E7)*(J5 - E7) + (C7 - I5)*(C7 - I5) );
+                let R5 = denominator > 1e-6 ? numerator / denominator : 0;
+                if (R5 > maxSpringArm) maxSpringArm = R5;
+                
+                const S5 = Math.sqrt( (I5 - C7)*(I5 - C7) + (J5 - E7)*(J5 - E7) ) - C39;
+                const T5 = Math.abs(O5 - C5);
+                if (T5 < 0.001) continue;
+                
+                let deltaStroke = C25 - S5;
+                if (deltaStroke < 0) deltaStroke = 0;
+                let volCorrection = ratioArea * deltaStroke / C24;
+                let denomFactor = 1 - volCorrection;
+                if (denomFactor <= 0.01) denomFactor = 0.01;
+                
+                const U5 = C23 * areaPiston / denomFactor;
+                const W5 = C27 * areaPiston / denomFactor;
+                const Y5 = C30 * areaPiston / denomFactor;
+                const momentFactor = 2 * Math.cos(C38_rad);
+                const torqueNorm = U5 * R5 * momentFactor;
+                const torqueLow = W5 * R5 * momentFactor;
+                const torqueHigh = Y5 * R5 * momentFactor;
+                
+                const openNorm = (N5 - torqueNorm) / T5;
+                const openLow = (N5 - torqueLow) / T5;
+                const openHigh = (N5 - torqueHigh) / T5;
+                const closeNorm = ((U5 + C16) * R5 * momentFactor - N5) / T5;
+                const closeLow = ((W5 + C16) * R5 * momentFactor - N5) / T5;
+                const closeHigh = ((Y5 + C16) * R5 * momentFactor - N5) / T5;
+                
+                angles.push(ang);
+                openForceNorm.push(openNorm);
+                openForceLow.push(openLow);
+                openForceHigh.push(openHigh);
+                closeForceNorm.push(closeNorm);
+                closeForceLow.push(closeLow);
+                closeForceHigh.push(closeHigh);
+                
+                detailedRows.push({
+                    角度_deg: ang, 重力矩_Nm: N5, 气弹簧力臂_mm: R5, 行程_mm: S5, 操作力臂_mm: T5,
+                    常温顶出力_N: U5, 低温顶出力_N: W5, 高温顶出力_N: Y5,
+                    常温气弹簧力矩_Nm: torqueNorm, 低温气弹簧力矩_Nm: torqueLow, 高温气弹簧力矩_Nm: torqueHigh,
+                    常温开启力_N: openNorm, 低温开启力_N: openLow, 高温开启力_N: openHigh,
+                    常温关闭力_N: closeNorm, 低温关闭力_N: closeLow, 高温关闭力_N: closeHigh
+                });
+                
+                // 记录 F1 (0°) 和 F2 (最大角度)
+                if (Math.abs(ang) < 1e-6) {
+                    F1 = { norm: U5, low: W5, high: Y5 };
+                }
+                if (Math.abs(ang - maxAngleDeg) < 1e-6) {
+                    F2 = { norm: U5, low: W5, high: Y5 };
+                }
+            }
+            
+            const YForceNorm = F2.norm * Math.sin(C38_rad);
+            return {
+                angles, openForceNorm, openForceLow, openForceHigh,
+                closeForceNorm, closeForceLow, closeForceHigh,
+                detailedRows, C25, C38, C38_rad, YForceNorm, maxGravityMoment, maxSpringArm, ratioArea,
+                F1, F2
+            };
+        }
+        
+        // 渲染F1/F2表格
+        function renderForceTable(F1, F2) {
+            const container = document.getElementById('forceTableContainer');
+            const temps = [
+                { name: '常温 (20°C)', key: 'norm', color: '#2b6c8f' },
+                { name: '低温', key: 'low', color: '#4c9fbf' },
+                { name: '高温', key: 'high', color: '#e68a2e' }
+            ];
+            let html = '';
+            temps.forEach(temp => {
+                html += `
+                    <div class="force-card">
+                        <div class="temp-label" style="background: ${temp.color}20; color:${temp.color}">${temp.name}</div>
+                        <div class="force-values">
+                            <div class="force-item"><div class="label">F1 (0°)</div><div class="number">${F1[temp.key].toFixed(1)} N</div></div>
+                            <div class="force-item"><div class="label">F2 (${getVal('C17').toFixed(1)}°)</div><div class="number">${F2[temp.key].toFixed(1)} N</div></div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        
+        // 更新UI
+        function updateCalculation() {
+            const result = computeAll();
+            if (!result || !result.detailedRows) return;
+            const {
+                angles, openForceNorm, openForceLow, openForceHigh,
+                closeForceNorm, closeForceLow, closeForceHigh,
+                detailedRows, C25, C38, C38_rad, YForceNorm, maxGravityMoment, maxSpringArm, ratioArea,
+                F1, F2
+            } = result;
+            
+            lastDetailedRows = detailedRows;
+            
+            document.getElementById('statC25').innerHTML = C25.toFixed(2) + `<span class="unit"> mm</span>`;
+            document.getElementById('statMaxArm').innerHTML = maxSpringArm.toFixed(1) + `<span class="unit"> mm</span>`;
+            document.getElementById('statMaxGravity').innerHTML = maxGravityMoment.toFixed(1) + `<span class="unit"> N·m</span>`;
+            document.getElementById('statC38').innerHTML = C38.toFixed(2) + `<span class="unit"> °</span>` + (C38 < 10 ? ' <span class="badge-y">OK</span>' : ' <span class="badge-y ng">NG</span>');
+            document.getElementById('statYForce').innerHTML = YForceNorm.toFixed(2) + `<span class="unit"> N</span>`;
+            document.getElementById('statRatio').innerHTML = (ratioArea * 100).toFixed(1) + `<span class="unit"> %</span>`;
+            
+            // 渲染顶出力表格
+            renderForceTable(F1, F2);
+            
+            // 图表
+            if (forceChart) forceChart.destroy();
+            const ctx = document.getElementById('forceChart').getContext('2d');
+            forceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: angles.map(a => a.toFixed(1)),
+                    datasets: [
+                        { label: '常温开启力 (N)', data: openForceNorm, borderColor: '#2b6c8f', backgroundColor: 'transparent', borderWidth: 2.5, tension: 0.2, pointRadius: 0, borderDash: [] },
+                        { label: '低温开启力 (N)', data: openForceLow, borderColor: '#4c9fbf', backgroundColor: 'transparent', borderWidth: 2, tension: 0.2, pointRadius: 0, borderDash: [5,5] },
+                        { label: '高温开启力 (N)', data: openForceHigh, borderColor: '#e68a2e', backgroundColor: 'transparent', borderWidth: 2, tension: 0.2, pointRadius: 0, borderDash: [2,4] },
+                        { label: '常温关闭力 (N)', data: closeForceNorm, borderColor: '#9e5e6f', backgroundColor: 'transparent', borderWidth: 2.5, tension: 0.2, pointRadius: 0, borderDash: [8,4] },
+                        { label: '低温关闭力 (N)', data: closeForceLow, borderColor: '#b27d8e', backgroundColor: 'transparent', borderWidth: 2, tension: 0.2, pointRadius: 0, borderDash: [8,6,2,6] },
+                        { label: '高温关闭力 (N)', data: closeForceHigh, borderColor: '#d9873a', backgroundColor: 'transparent', borderWidth: 2, tension: 0.2, pointRadius: 0, borderDash: [4,6] }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        tooltip: { mode: 'index', intersect: false, callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.raw.toFixed(1)} N` } },
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { title: { display: true, text: '开启角度 (°)', font: { weight: 'bold' } }, grid: { color: '#e2e8f0' } },
+                        y: { title: { display: true, text: '力 (N)', font: { weight: 'bold' } }, grid: { color: '#e2e8f0' } }
+                    }
+                }
+            });
+        }
+        
+        // 导出CSV
+        function exportToCSV() {
+            if (!lastDetailedRows.length) { alert("请先点击计算生成数据"); return; }
+            const headers = ["角度(°)","重力矩(N·m)","气弹簧力臂(mm)","行程(mm)","操作力臂(mm)",
+                "常温顶出力(N)","低温顶出力(N)","高温顶出力(N)","常温气弹簧力矩(N·m)","低温气弹簧力矩(N·m)","高温气弹簧力矩(N·m)",
+                "常温开启力(N)","低温开启力(N)","高温开启力(N)","常温关闭力(N)","低温关闭力(N)","高温关闭力(N)"];
+            const rows = lastDetailedRows.map(r => [
+                r.角度_deg.toFixed(2), r.重力矩_Nm.toFixed(2), r.气弹簧力臂_mm.toFixed(2), r.行程_mm.toFixed(2), r.操作力臂_mm.toFixed(2),
+                r.常温顶出力_N.toFixed(2), r.低温顶出力_N.toFixed(2), r.高温顶出力_N.toFixed(2),
+                r.常温气弹簧力矩_Nm.toFixed(2), r.低温气弹簧力矩_Nm.toFixed(2), r.高温气弹簧力矩_Nm.toFixed(2),
+                r.常温开启力_N.toFixed(2), r.低温开启力_N.toFixed(2), r.高温开启力_N.toFixed(2),
+                r.常温关闭力_N.toFixed(2), r.低温关闭力_N.toFixed(2), r.高温关闭力_N.toFixed(2)
+            ]);
+            const csvContent = [headers, ...rows].map(row => row.join(",")).join("\n");
+            const blob = new Blob(["\uFEFF" + csvContent], {type: "text/csv;charset=utf-8"});
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = "gas_spring_analysis.csv";
+            link.click();
+            URL.revokeObjectURL(link.href);
+        }
+        
+        function downloadChartImage() {
+            const canvas = document.getElementById('forceChart');
+            if (!canvas) return;
+            const link = document.createElement('a');
+            link.download = 'gas_spring_chart.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+        
+        // 事件绑定
+        document.getElementById('calculateBtn').addEventListener('click', () => updateCalculation());
+        document.getElementById('exportCsvBtn').addEventListener('click', exportToCSV);
+        document.getElementById('downloadChartBtn').addEventListener('click', downloadChartImage);
+        
+        // 压力滑块联动
+        pressureSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            inputs.C22.value = val.toFixed(3);
+            updateCalculation();
+        });
+        inputs.C22.addEventListener('change', () => {
+            let val = parseFloat(inputs.C22.value);
+            if (isNaN(val)) val = 6.4;
+            pressureSlider.value = val;
+            updateCalculation();
+        });
+        
+        // 其他输入框支持回车计算
+        for (let key in inputs) {
+            if(inputs[key] && key !== 'C22') {
+                inputs[key].addEventListener('keypress', (e) => { if(e.key === 'Enter') updateCalculation(); });
+                inputs[key].addEventListener('change', () => updateCalculation());
+            }
+        }
+        // 单独绑定C22避免重复
+        window.addEventListener('load', () => updateCalculation());
+    })();
+</script>
+</body>
+</html>
